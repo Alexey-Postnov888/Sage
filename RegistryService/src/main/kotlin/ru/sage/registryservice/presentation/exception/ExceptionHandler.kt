@@ -5,10 +5,7 @@ import org.springframework.http.ProblemDetail
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
-import ru.sage.registryservice.domain.exception.CustomExceptions.PluginInstanceNotFoundException
-import ru.sage.registryservice.domain.exception.CustomExceptions.PluginInstancesNotFoundException
-import ru.sage.registryservice.domain.exception.CustomExceptions.PluginNotFoundException
-import ru.sage.registryservice.domain.exception.CustomExceptions.PluginCapabilitiesNotFoundException
+import ru.sage.registryservice.domain.exception.CustomExceptions.*
 
 @RestControllerAdvice
 class ExceptionHandler : ResponseEntityExceptionHandler() {
@@ -38,6 +35,13 @@ class ExceptionHandler : ResponseEntityExceptionHandler() {
         ProblemDetail.forStatusAndDetail(
             HttpStatus.NOT_FOUND,
             e.message ?: "Plugin capabilities not found"
+        )
+
+    @ExceptionHandler(PluginCapabilityNotFoundException::class)
+    fun handlePluginCapabilityNotFoundException(e: PluginCapabilityNotFoundException): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.NOT_FOUND,
+            e.message ?: "Plugin capability not found"
         )
 
     @ExceptionHandler(Exception::class)

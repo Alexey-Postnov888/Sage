@@ -5,4 +5,5 @@ sealed class CustomExceptions(message: String) : Exception(message) {
     class PluginInstancesNotFoundException(message: String) : CustomExceptions(message)
     class PluginInstanceNotFoundException(message: String) : CustomExceptions(message)
     class PluginCapabilitiesNotFoundException(message: String) : CustomExceptions(message)
+    class PluginCapabilityNotFoundException(message: String) : CustomExceptions(message)
 }

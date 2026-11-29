@@ -1,5 +1,7 @@
 package ru.sage.registryservice.data.exposed.repository
 
+import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.less
@@ -9,6 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
 import org.springframework.stereotype.Repository
 import ru.sage.registryservice.data.exposed.mapper.toPluginInstance
+import ru.sage.registryservice.data.exposed.table.PluginCapabilitiesTable
 import ru.sage.registryservice.data.exposed.table.PluginInstancesTable
 import ru.sage.registryservice.domain.model.PluginInstance
 import ru.sage.registryservice.domain.model.PluginInstanceStatus
@@ -105,4 +108,31 @@ class PluginInstanceRepositoryImpl : PluginInstanceRepository {
             it[lastHeartbeatAt] = newHeartbeatAt
             it[updatedAt] = newHeartbeatAt
         }
+
+    override fun findByCapabilityId(
+        capabilityId: String,
+        status: PluginInstanceStatus?
+    ): List<PluginInstance>? =
+        PluginCapabilitiesTable
+            .join(
+                otherTable = PluginInstancesTable,
+                joinType = JoinType.LEFT,
+                onColumn = PluginCapabilitiesTable.pluginId,
+                otherColumn = PluginInstancesTable.pluginId,
+                additionalConstraint = {
+                    status?.let {
+                        PluginInstancesTable.status eq it.name
+                    } ?: Op.TRUE
+                }
+            )
+            .selectAll()
+            .where { PluginCapabilitiesTable.id eq capabilityId }
+            .toList()
+            .let { rows ->
+                if (rows.isEmpty()) null
+                else rows.mapNotNull { row ->
+                    if (row.getOrNull(PluginInstancesTable.id) == null) null
+                    else row.toPluginInstance()
+                }
+            }
 }

@@ -18,4 +18,9 @@ interface PluginInstanceRepository {
 
     fun updateStatus(id: UUID, newStatus: PluginInstanceStatus): Int
     fun updateHeartbeat(id: UUID, newHeartbeatAt: LocalDateTime): Int
+
+    fun findByCapabilityId(
+        capabilityId: String,
+        status: PluginInstanceStatus?
+    ): List<PluginInstance>?
 }
