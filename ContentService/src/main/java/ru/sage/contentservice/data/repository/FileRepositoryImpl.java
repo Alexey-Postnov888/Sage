@@ -7,7 +7,6 @@ import ru.sage.contentservice.data.model.db.FileEntity;
 import ru.sage.contentservice.domain.model.FileDomain;
 import ru.sage.contentservice.domain.repository.FileRepository;
 
-import java.io.File;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,16 +19,18 @@ public class FileRepositoryImpl implements FileRepository {
     FileRepositoryImpl(DSLContext dslContext) { this.dslContext = dslContext; }
 
     @Override
-    public void createFile(UUID noteId, String filename, String bucket, String key, String extension, String mimeType, long size) {
-        dslContext.insertInto(FileEntity.TABLE)
+    public FileDomain createFile(UUID noteId, String userId, String filename, String bucket, String key, String extension, String mimeType, long size) {
+        return dslContext.insertInto(FileEntity.TABLE)
                 .set(FileEntity.noteId, noteId)
+                .set(FileEntity.userId, userId)
                 .set(FileEntity.filename, filename)
                 .set(FileEntity.bucket, bucket)
                 .set(FileEntity.key, key)
                 .set(FileEntity.extension, extension)
                 .set(FileEntity.mimeType, mimeType)
                 .set(FileEntity.size, size)
-                .execute();
+                .returningResult(FileEntity.FIELDS)
+                .fetchOneInto(FileDomain.class);
     }
 
     @Override
@@ -48,10 +49,11 @@ public class FileRepositoryImpl implements FileRepository {
     }
 
     @Override
-    public void deleteFile(UUID id) {
-        dslContext.delete(FileEntity.TABLE)
+    public UUID deleteFile(UUID id) {
+        return dslContext.delete(FileEntity.TABLE)
                 .where(FileEntity.id.equal(id))
-                .execute();
+                .returningResult(FileEntity.id)
+                .fetchOneInto(UUID.class);
     }
 
     @Override

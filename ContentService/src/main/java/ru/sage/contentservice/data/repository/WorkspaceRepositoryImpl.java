@@ -3,7 +3,9 @@ package ru.sage.contentservice.data.repository;
 import org.jooq.DSLContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
+import ru.sage.contentservice.data.model.db.ProjectEntity;
 import ru.sage.contentservice.data.model.db.WorkspaceEntity;
+import ru.sage.contentservice.domain.model.ProjectDomain;
 import ru.sage.contentservice.domain.model.WorkspaceDomain;
 import ru.sage.contentservice.domain.repository.WorkspaceRepository;
 
@@ -32,32 +34,54 @@ public class WorkspaceRepositoryImpl implements WorkspaceRepository {
     }
 
     @Override
-    public int createWorkspace(String userId, String title) {
+    public WorkspaceDomain createWorkspace(String userId, String title) {
         return dslContext.insertInto(WorkspaceEntity.TABLE)
                 .set(WorkspaceEntity.userId, userId)
                 .set(WorkspaceEntity.title, title)
-                .execute();
+                .returningResult(WorkspaceEntity.FIELDS)
+                .fetchOneInto(WorkspaceDomain.class);
     }
 
     @Override
-    public int updateWorkspace(String userId, String title, UUID id) {
+    public WorkspaceDomain updateWorkspace(String title, UUID id) {
         var update = dslContext.updateQuery(WorkspaceEntity.TABLE);
 
-        if (userId != null) {
-            update.addValue(WorkspaceEntity.userId, userId);
-        }
         if (title != null) {
             update.addValue(WorkspaceEntity.title, title);
         }
 
         update.addConditions(WorkspaceEntity.id.equal(id));
-        return update.execute();
+        update.setReturning(WorkspaceEntity.FIELDS);
+
+        update.execute();
+
+        var record = update.getReturnedRecord();
+        return record != null ? record.into(WorkspaceDomain.class) : null;
     }
 
     @Override
-    public int deleteWorkspace(UUID id) {
+    public WorkspaceDomain changeWorkspaceOwner(String userId, UUID id) {
+        var update = dslContext.updateQuery(WorkspaceEntity.TABLE);
+
+        if (userId != null) {
+            update.addValue(WorkspaceEntity.userId, userId);
+        }
+
+        update.addConditions(WorkspaceEntity.id.equal(id));
+        update.setReturning(WorkspaceEntity.FIELDS);
+
+        update.execute();
+
+        //Если null, то null
+        var record = update.getReturnedRecord();
+        return record != null ? record.into(WorkspaceDomain.class) : null;
+    }
+
+    @Override
+    public UUID deleteWorkspace(UUID id) {
         return dslContext.delete(WorkspaceEntity.TABLE)
                 .where(WorkspaceEntity.id.equal(id))
-                .execute();
+                .returningResult(WorkspaceEntity.id)
+                .fetchOneInto(UUID.class);
     }
 }

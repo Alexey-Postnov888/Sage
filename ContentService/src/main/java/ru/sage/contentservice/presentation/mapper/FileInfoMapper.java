@@ -17,12 +17,12 @@ public class FileInfoMapper {
 
         return new FileInfoResponse(
                 file.id(),
+                file.userId(),
                 file.noteId(),
                 file.fid(),
                 file.filename(),
                 file.bucket(),
                 file.key(),
-                file.url(),
                 file.extension(),
                 file.mimeType(),
                 file.size(),
@@ -34,12 +34,12 @@ public class FileInfoMapper {
     public static List<FileInfoResponse> toPresentation(List<FileDomain> files) {
         return files.stream().map(x -> new FileInfoResponse(
                 x.id(),
+                x.userId(),
                 x.noteId(),
                 x.fid(),
                 x.filename(),
                 x.bucket(),
                 x.key(),
-                x.url(),
                 x.extension(),
                 x.mimeType(),
                 x.size(),

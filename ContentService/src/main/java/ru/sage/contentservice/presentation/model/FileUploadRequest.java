@@ -6,7 +6,6 @@ import java.util.UUID;
 
 public record FileUploadRequest(
         UUID noteId,
-        String userId,
         MultipartFile file
 ) {
 }

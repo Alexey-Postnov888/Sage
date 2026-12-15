@@ -7,9 +7,10 @@ import java.util.UUID;
 
 public interface WorkspaceUseCase {
 
-    int createWorkspace(String userId, String title);
+    WorkspaceDomain createWorkspace(String title);
     List<WorkspaceDomain> getAllWorkspaces();
     WorkspaceDomain getWorkspaceById(UUID id);
-    int updateWorkspace(String userId, String title, UUID id);
-    int deleteWorkspace(UUID id);
+    WorkspaceDomain updateWorkspace(String title, UUID id);
+    WorkspaceDomain changeWorkspaceOwner(String userId, UUID id);
+    UUID deleteWorkspace(UUID id);
 }

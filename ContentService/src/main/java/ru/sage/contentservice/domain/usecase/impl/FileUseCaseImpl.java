@@ -8,6 +8,7 @@ import ru.sage.contentservice.data.service.SeaweedFsService;
 import ru.sage.contentservice.domain.model.FileDomain;
 import ru.sage.contentservice.domain.repository.FileRepository;
 import ru.sage.contentservice.domain.repository.NoteRepository;
+import ru.sage.contentservice.domain.security.CurrentUserProvider;
 import ru.sage.contentservice.domain.usecase.FileUseCase;
 import ru.sage.contentservice.presentation.model.FileInfoResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -21,20 +22,27 @@ import java.util.UUID;
 @Service
 public class FileUseCaseImpl implements FileUseCase {
 
+    private final CurrentUserProvider userProvider;
     private final SeaweedFsService service;
     private final FileRepository fileRepository;
     private final NoteRepository noteRepository;
 
     @Autowired
-    public FileUseCaseImpl(SeaweedFsService service, FileRepository fileRepository, NoteRepository noteRepository) {
+    public FileUseCaseImpl(CurrentUserProvider userProvider,
+                           SeaweedFsService service,
+                           FileRepository fileRepository,
+                           NoteRepository noteRepository) {
 
+        this.userProvider = userProvider;
         this.service = service;
         this.fileRepository = fileRepository;
         this.noteRepository = noteRepository;
     }
 
     @Override
-    public String uploadFile(UUID noteId, String userid, MultipartFile file) {
+    public FileDomain uploadFile(UUID noteId, MultipartFile file) {
+
+        String userId = userProvider.getCurrentUserId();
 
         try {
             //Достаём инфу
@@ -60,9 +68,7 @@ public class FileUseCaseImpl implements FileUseCase {
             service.upload(bucket, key, file);
 
             //Сохраняем инфу о файле в бд
-            fileRepository.createFile(noteId, filename, bucket, key, extension, mimeType, size);
-
-            return key;
+            return fileRepository.createFile(noteId, userId, filename, bucket, key, extension, mimeType, size);
         }
         catch (IOException e) {
             System.out.println("Ошибка IO");
@@ -108,7 +114,8 @@ public class FileUseCaseImpl implements FileUseCase {
     @Override
     public String getEncodedFilename(UUID id) {
 
-        String fileName = fileRepository.getFileById(id).filename();
+        FileDomain file = fileRepository.getFileById(id);
+        String fileName = file.filename() + "." + file.extension();
         String encodedFileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
                 .replace("+", "%20");
 
@@ -132,15 +139,15 @@ public class FileUseCaseImpl implements FileUseCase {
     }
 
     @Override
-    public void deleteFile(UUID id) {
+    public UUID deleteFile(UUID id) {
 
         FileDomain file = fileRepository.getFileById(id);
 
         String bucket = noteRepository.getNoteById(file.noteId()).projectId().toString();
         String key = file.key();
 
-        fileRepository.deleteFile(id);
         service.delete(bucket, key);
+        return fileRepository.deleteFile(id);
     }
 
     @Override

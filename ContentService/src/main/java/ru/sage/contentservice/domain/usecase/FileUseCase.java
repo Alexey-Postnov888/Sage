@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface FileUseCase {
-    String uploadFile(UUID noteId, String userId, MultipartFile file) throws IOException;
+    FileDomain uploadFile(UUID noteId, MultipartFile file) throws IOException;
     StreamingResponseBody downloadFile(UUID id);
     String getPresignedUrl(UUID id);
     List<FileDomain> getAllFilesInfo();
@@ -19,7 +19,7 @@ public interface FileUseCase {
     String getEncodedFilename(UUID id);
     HeadObjectResponse getHead(UUID id);
     List<String> listFiles(String bucket);
-    void deleteFile(UUID id);
+    UUID deleteFile(UUID id);
     String getFileKey(UUID id);
 }
 

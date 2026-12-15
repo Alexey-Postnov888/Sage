@@ -1,13 +1,12 @@
 package ru.sage.contentservice.data.repository;
 
 
-import lombok.experimental.ExtensionMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import org.jooq.DSLContext;
-import ru.sage.contentservice.data.mapper.NoteMapper;
+import ru.sage.contentservice.data.model.db.FolderEntity;
 import ru.sage.contentservice.data.model.db.NoteEntity;
-import ru.sage.contentservice.data.model.NoteModel;
+import ru.sage.contentservice.domain.model.FolderDomain;
 import ru.sage.contentservice.domain.model.NoteDomain;
 import ru.sage.contentservice.domain.repository.NoteRepository;
 
@@ -15,7 +14,6 @@ import java.util.List;
 import java.util.UUID;
 
 @Repository
-@ExtensionMethod(NoteMapper.class)
 public class NoteRepositoryImpl implements NoteRepository {
 
     private final DSLContext dslContext;
@@ -26,41 +24,39 @@ public class NoteRepositoryImpl implements NoteRepository {
     @Override
     public List<NoteDomain> getAllNotes() {
         return dslContext.select().from(NoteEntity.TABLE)
-                .fetchInto(NoteModel.class).toDomain();
+                .fetchInto(NoteDomain.class);
     }
 
     @Override
     public NoteDomain getNoteById(UUID id) {
-        NoteModel note = dslContext.select().from(NoteEntity.TABLE)
-                .where(NoteEntity.id.equal(id))
-                .fetchOneInto(NoteModel.class);
 
-        if (note==null) {
-            return null;
-        }
-        return note.toDomain();
+        return dslContext.select().from(NoteEntity.TABLE)
+                .where(NoteEntity.id.equal(id))
+                .fetchOneInto(NoteDomain.class);
     }
 
     @Override
-    public int createNote(String userId, UUID projectId, String title, String text) {
+    public NoteDomain createNote(String userId, UUID projectId, UUID folderId, String title, String text) {
         return dslContext.insertInto(NoteEntity.TABLE)
                 .set(NoteEntity.userId, userId)
                 .set(NoteEntity.projectId, projectId)
+                .set(NoteEntity.folderId, folderId)
                 .set(NoteEntity.title, title)
                 .set(NoteEntity.text, text)
-                .execute();
+                .returningResult(NoteEntity.FIELDS)
+                .fetchOneInto(NoteDomain.class);
     }
 
     @Override
-    public int updateNote(String userId, UUID projectId, String title, String text, UUID id) {
+    public NoteDomain updateNote(UUID projectId, UUID folderId, String title, String text, UUID id) {
 
         var update = dslContext.updateQuery(NoteEntity.TABLE);
 
-        if (userId != null) {
-            update.addValue(NoteEntity.userId, userId);
-        }
         if (projectId != null) {
             update.addValue(NoteEntity.projectId, projectId);
+        }
+        if (folderId != null) {
+            update.addValue(NoteEntity.folderId, folderId);
         }
         if (title != null) {
             update.addValue(NoteEntity.title, title);
@@ -70,13 +66,37 @@ public class NoteRepositoryImpl implements NoteRepository {
         }
 
         update.addConditions(NoteEntity.id.equal(id));
-        return update.execute();
+        update.setReturning(NoteEntity.FIELDS);
+
+        update.execute();
+
+        var record = update.getReturnedRecord();
+        return record != null ? record.into(NoteDomain.class) : null;
     }
 
     @Override
-    public int deleteNote(UUID id) {
+    public NoteDomain changeNoteOwner(String userId, UUID id) {
+        var update = dslContext.updateQuery(NoteEntity.TABLE);
+
+        if (userId != null) {
+            update.addValue(NoteEntity.userId, userId);
+        }
+
+        update.addConditions(NoteEntity.id.equal(id));
+        update.setReturning(NoteEntity.FIELDS);
+
+        update.execute();
+
+        //Если null, то null
+        var record = update.getReturnedRecord();
+        return record != null ? record.into(NoteDomain.class) : null;
+    }
+
+    @Override
+    public UUID deleteNote(UUID id) {
         return dslContext.delete(NoteEntity.TABLE)
                 .where(NoteEntity.id.equal(id))
-                .execute();
+                .returningResult(NoteEntity.id)
+                .fetchOneInto(UUID.class);
     }
 }

@@ -20,4 +20,6 @@ public class WorkspaceEntity {
     public static final Field<LocalDateTime> createdAt = DSL.field("created_at", LocalDateTime.class);
 
     public static final Field<LocalDateTime> updatedAt = DSL.field("updated_at", LocalDateTime.class);
+
+    public static final Field<?>[] FIELDS = {id, userId, title, createdAt, updatedAt};
 }
