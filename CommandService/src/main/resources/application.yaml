@@ -17,6 +17,6 @@ spring:
 sage:
   command-service:
     registry:
-      base-url: http://localhost:8080
+      base-url: ${REGISTRY_SERVICE_HOST}
 server:
-  port: 8081
+  port: ${PORT}

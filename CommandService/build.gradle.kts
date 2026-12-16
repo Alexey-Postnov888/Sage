@@ -5,6 +5,10 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7"
 }
 
+springBoot {
+    mainClass.set("ru.sage.commandservice.CommandServiceApplicationKt")
+}
+
 group = "ru.sage"
 version = "0.0.1-SNAPSHOT"
 description = "CommandService"
