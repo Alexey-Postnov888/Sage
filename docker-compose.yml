@@ -30,6 +30,19 @@ services:
       - postgres_command_data:/var/lib/postgresql
     restart: unless-stopped
 
+  command-service:
+    build: ./CommandService
+    ports:
+      - "8088:8080"
+    env_file:
+      - CommandService/env/.env.docker
+      - CommandService/env/.env
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+    depends_on:
+      - postgres-command
+    restart: unless-stopped
+
   summary-service:
     build: ./SummaryService
     ports:
