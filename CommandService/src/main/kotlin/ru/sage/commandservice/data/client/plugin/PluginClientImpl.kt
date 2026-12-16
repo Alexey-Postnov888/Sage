@@ -7,6 +7,7 @@ import ru.sage.commandservice.data.client.plugin.dto.PluginCommandRequest
 import ru.sage.commandservice.domain.client.PluginClient
 import ru.sage.commandservice.domain.model.PluginCommand
 import ru.sage.commandservice.domain.model.PluginInstance
+import java.util.UUID
 
 @Component
 class PluginClientImpl(
@@ -14,6 +15,7 @@ class PluginClientImpl(
     private val restClient: RestClient
 ) : PluginClient {
     override fun sendCommand(
+        executionId: UUID,
         instance: PluginInstance,
         command: PluginCommand
     ): Int =
@@ -21,6 +23,7 @@ class PluginClientImpl(
             .uri(instance.endpoint)
             .body(
                 PluginCommandRequest(
+                    executionId = executionId,
                     capabilityId = command.capabilityId,
                     payload = command.payload
                 )
