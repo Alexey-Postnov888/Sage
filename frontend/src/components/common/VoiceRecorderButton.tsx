@@ -11,7 +11,7 @@ export function VoiceRecorderButton({
                                         isRecording,
                                         isLoading = false,
                                         onClick,
-                                        title = "Записать голос"
+                                        title = 'Записать голос',
                                     }: VoiceRecorderButtonProps) {
     return (
         <button

@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Paperclip, Loader2 } from 'lucide-react';
-import { filesApi, type UploadedFileData } from '../api/contentService';
+import { filesApi, type UploadedFileData } from '../../api/contentService';
 
 interface FileUploaderProps {
     noteId: string;
@@ -19,9 +19,9 @@ export function FileUploader({ noteId, onUploadSuccess }: FileUploaderProps) {
         try {
             await filesApi.upload(noteId, file);
             const allFiles = await filesApi.getAllFilesInfo();
-            const noteFiles = allFiles.filter(f => f.noteId === noteId);
-
-            noteFiles.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            const noteFiles = allFiles
+                .filter((f) => f.noteId === noteId)
+                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
             const uploadedFile = noteFiles.length > 0 ? noteFiles[0] : null;
 
@@ -31,7 +31,7 @@ export function FileUploader({ noteId, onUploadSuccess }: FileUploaderProps) {
                     filename: `${uploadedFile.filename}.${uploadedFile.extension}`,
                     bucket: uploadedFile.bucket,
                     key: uploadedFile.key,
-                    extension: uploadedFile.extension
+                    extension: uploadedFile.extension,
                 });
             }
         } catch (error) {

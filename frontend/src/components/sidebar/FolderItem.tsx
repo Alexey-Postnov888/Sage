@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Folder, ChevronDown, ChevronRight } from 'lucide-react';
-import { NoteItem } from './NoteItem';
-import { NewItemInput } from './NewItemInput';
-import type { Note } from '../types';
+import { NoteItem } from './NoteItem.tsx';
+import { NewItemInput } from './NewItemInput.tsx';
+import type { Note } from '../../types.ts';
 
 interface FolderItemProps {
     folder: string;

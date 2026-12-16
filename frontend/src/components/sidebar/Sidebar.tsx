@@ -1,8 +1,8 @@
 import { Plus, Folder } from 'lucide-react';
-import { FolderItem } from './FolderItem';
-import { NewItemInput } from './NewItemInput';
-import { NoteItem } from './NoteItem';
-import type { Note } from '../types';
+import { FolderItem } from './FolderItem.tsx';
+import { NewItemInput } from './NewItemInput.tsx';
+import { NoteItem } from './NoteItem.tsx';
+import type { Note } from '../../types.ts';
 
 interface SidebarProps {
     notes: Note[];

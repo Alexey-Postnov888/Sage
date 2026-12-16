@@ -1,5 +1,5 @@
 import { Bot, User } from 'lucide-react';
-import type { ChatMessage } from '../types';
+import type { ChatMessage } from '../../types.ts';
 
 interface ChatMessageItemProps {
     message: ChatMessage;
