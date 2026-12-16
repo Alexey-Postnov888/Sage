@@ -20,14 +20,15 @@ interface ChatContainerProps {
     chat: ReturnType<typeof useChat>;
     voiceFolder: string;
     onResetVoiceFolder: () => void;
+    onOpenNote: (noteId: string) => void;
 }
 
 export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>(
     function ChatContainer(
-        { isOpen, onClose, notesState, voice, chat, voiceFolder, onResetVoiceFolder },
+        { isOpen, onClose, notesState, voice, chat, voiceFolder, onResetVoiceFolder, onOpenNote },
         ref
     ) {
-        const { notes, createNote, saveContent, setContent } = notesState;
+        const { notes, createNote, saveContent } = notesState;
         const { summarizeText, isSummarizing } = useAssistant();
         const { isOcrLoading, uploadAndRecognize } = useOcr();
         const [isCreatingOcrNote, setIsCreatingOcrNote] = useState(false);
@@ -112,11 +113,13 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
                     counter++;
                 }
 
-                const newNote = await createNote(finalTitle, ROOT_FOLDER_NAME, '', { select: true });
+                const newNote = await createNote(finalTitle, ROOT_FOLDER_NAME, '', { select: false });
                 if (!newNote) {
                     chat.addMessage('assistant', 'Ошибка: не удалось создать заметку.');
                     return;
                 }
+
+                onOpenNote(newNote.id);
 
                 let finalContent = '';
 
@@ -133,7 +136,6 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
                         : attachmentMarkdown;
 
                     await saveContent(newNote.id, finalContent, finalTitle);
-                    setContent(finalContent);
 
                     if (ocrError) {
                         chat.addMessage('assistant', `Файл "${fileData.filename}" добавлен в "${finalTitle}", но OCR завершился с ошибкой: ${ocrError}`);

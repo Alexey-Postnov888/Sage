@@ -4,6 +4,7 @@ import { ContextMenu, type MenuItem } from '../common/ContextMenu';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { useNotes } from '../../hooks/useNotes';
 import { ROOT_FOLDER_NAME } from '../../api/constants';
+import type { SplitDirection } from '../../utils/layoutTree';
 import type { MenuContext } from '../../types';
 
 export interface SidebarContainerHandle {
@@ -12,15 +13,20 @@ export interface SidebarContainerHandle {
 
 interface SidebarContainerProps {
     notesState: ReturnType<typeof useNotes>;
+    onOpenNote: (noteId: string, options?: { newTab?: boolean }) => void;
+    onOpenNoteInSplit: (noteId: string, direction: SplitDirection) => void;
     onChatVoiceStart: (folder?: string) => void;
     onSummarize: () => void;
     onOcr: () => void;
 }
 
 export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContainerProps>(
-    function SidebarContainer({ notesState, onChatVoiceStart, onSummarize, onOcr }, ref) {
+    function SidebarContainer(
+        { notesState, onOpenNote, onOpenNoteInSplit, onChatVoiceStart, onSummarize, onOcr },
+        ref
+    ) {
         const {
-            notes, folders, activeNoteId, isLoading, selectNote, createNote, deleteNote,
+            notes, folders, activeNoteId, isLoading, createNote, deleteNote,
             moveNote, createFolder, renameNote, renameFolder, deleteFolder,
         } = notesState;
 
@@ -74,6 +80,14 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             setRenamingFolderName(name);
         };
 
+        const handleSaveNewNote = async (title: string, folder: string) => {
+            setIsCreatingNote(null);
+            const created = await createNote(title, folder, '', { select: false });
+            if (created) {
+                onOpenNote(created.id);
+            }
+        };
+
         const getMenuItems = (): MenuItem[] => {
             if (!menuContext) return [];
 
@@ -92,7 +106,11 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                 const note = notes.find((n) => n.id === menuContext.id);
                 if (!note) return [];
                 return [
-                    { label: 'Открыть', onClick: () => selectNote(note) },
+                    { label: 'Открыть', onClick: () => onOpenNote(note.id) },
+                    { label: 'Открыть в новой вкладке', shortcut: 'Ctrl+Клик', onClick: () => onOpenNote(note.id, { newTab: true }) },
+                    { label: 'Открыть справа', onClick: () => onOpenNoteInSplit(note.id, 'row') },
+                    { label: 'Открыть снизу', onClick: () => onOpenNoteInSplit(note.id, 'column') },
+                    { label: '---', onClick: () => {} },
                     { label: 'Переименовать', onClick: () => handleStartRenameNote(note.id) },
                     { label: '---', onClick: () => {} },
                     { label: 'Удалить', shortcut: 'Del', onClick: () => void deleteNote(note.id), danger: true },
@@ -126,9 +144,9 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     onCreateFolder={() => setIsCreatingFolder(true)}
                     onSaveNewFolder={(name) => { void createFolder(name); setIsCreatingFolder(false); }}
                     onCancelCreateFolder={() => setIsCreatingFolder(false)}
-                    onSaveNewNote={(title, folder) => { void createNote(title, folder, '', { select: true }); setIsCreatingNote(null); }}
+                    onSaveNewNote={(title, folder) => void handleSaveNewNote(title, folder)}
                     onCancelCreateNote={() => setIsCreatingNote(null)}
-                    onSelectNote={selectNote}
+                    onSelectNote={(note, newTab) => onOpenNote(note.id, { newTab })}
                     onMoveNote={(noteId, targetFolder) => void moveNote(noteId, targetFolder)}
                     onStartRenameNote={handleStartRenameNote}
                     onCancelRenameNote={() => setRenamingNoteId(null)}

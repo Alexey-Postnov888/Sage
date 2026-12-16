@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from 'react';
 import type { Note } from '../types';
 
-const NOTE_DRAG_MIME = 'application/x-sage-note-id';
+export const NOTE_DRAG_MIME = 'application/x-sage-note-id';
 
 export interface FolderDropHandlers {
     onDragOver: (e: DragEvent) => void;

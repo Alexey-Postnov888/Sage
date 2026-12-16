@@ -15,7 +15,7 @@ interface RootFolderSectionProps {
     dropHandlers: FolderDropHandlers;
     onSaveNewNote: (title: string, folder: string) => void;
     onCancelCreateNote: () => void;
-    onSelectNote: (note: Note) => void;
+    onSelectNote: (note: Note, newTab?: boolean) => void;
     onStartRenameNote: (id: string) => void;
     onCancelRenameNote: () => void;
     onRenameNote: (id: string, newTitle: string) => void;
@@ -70,7 +70,8 @@ export function RootFolderSection({
                         isActive={note.id === activeNoteId}
                         isRenaming={note.id === renamingNoteId}
                         isDragging={note.id === draggedNoteId}
-                        onClick={() => onSelectNote(note)}
+                        onClick={(e) => onSelectNote(note, e.ctrlKey || e.metaKey)}
+                        onMiddleClick={() => onSelectNote(note, true)}
                         onContextMenu={(e) => onContextMenu(e, { type: 'note', id: note.id, x: e.clientX, y: e.clientY })}
                         onStartRename={() => onStartRenameNote(note.id)}
                         onRename={(newTitle) => onRenameNote(note.id, newTitle)}

@@ -6,7 +6,8 @@ interface NoteItemProps {
     isActive: boolean;
     isRenaming: boolean;
     isDragging: boolean;
-    onClick: () => void;
+    onClick: (e: React.MouseEvent) => void;
+    onMiddleClick: () => void;
     onContextMenu: (e: React.MouseEvent) => void;
     onStartRename: () => void;
     onRename: (newTitle: string) => void;
@@ -21,6 +22,7 @@ export function NoteItem({
                              isRenaming,
                              isDragging,
                              onClick,
+                             onMiddleClick,
                              onContextMenu,
                              onStartRename,
                              onRename,
@@ -95,6 +97,12 @@ export function NoteItem({
         ${isActive ? 'bg-[#2a2a2a] text-gray-200 font-medium' : 'text-gray-500 hover:bg-[#1e1e1e] hover:text-gray-300'}
         ${isDragging ? 'opacity-40' : ''}`}
             onClick={onClick}
+            onAuxClick={(e) => {
+                if (e.button === 1) {
+                    e.preventDefault();
+                    onMiddleClick();
+                }
+            }}
             onContextMenu={onContextMenu}
             onDoubleClick={onStartRename}
         >

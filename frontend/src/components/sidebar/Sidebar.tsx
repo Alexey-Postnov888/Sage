@@ -21,7 +21,7 @@ interface SidebarProps {
     onCancelCreateFolder: () => void;
     onSaveNewNote: (title: string, folder: string) => void;
     onCancelCreateNote: () => void;
-    onSelectNote: (note: Note) => void;
+    onSelectNote: (note: Note, newTab?: boolean) => void;
     onMoveNote: (noteId: string, targetFolder: string) => void;
     onStartRenameNote: (id: string) => void;
     onCancelRenameNote: () => void;
@@ -49,7 +49,7 @@ export function Sidebar(props: SidebarProps) {
     });
 
     return (
-        <div className="w-60 bg-[#181818] border-r border-[#2a2a2a] flex flex-col h-full z-10">
+        <div className="w-60 shrink-0 bg-[#181818] border-r border-[#2a2a2a] flex flex-col h-full z-10">
             <div className="p-4 border-b border-[#2a2a2a] flex justify-between items-center bg-[#1e1e1e]">
                 <h2 className="text-gray-200 font-medium text-sm tracking-wide flex items-center gap-2">
                     <span className="text-gray-500">✦</span> Sage

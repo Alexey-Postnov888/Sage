@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { SidebarContainer, type SidebarContainerHandle } from './sidebar/SidebarContainer';
-import { EditorContainer } from './editor/EditorContainer';
+import { WorkspaceContainer } from './workspace/WorkspaceContainer';
 import { ChatContainer, type ChatContainerHandle } from './chat/ChatContainer';
 import { ConfirmModal } from './common/ConfirmModal';
 import { useNotes } from '../hooks/useNotes';
+import { useSplitLayout } from '../hooks/useSplitLayout';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { useHotkeys } from '../hooks/useHotkeys';
@@ -22,10 +23,36 @@ export function MainLayout() {
     const notesState = useNotes();
     const voice = useVoiceRecorder();
 
+    const splitLayout = useSplitLayout({
+        notes: notesState.notes,
+        isLoading: notesState.isLoading,
+        fallbackNoteId: notesState.activeNoteId,
+        onBeforeLeaveNote: (noteId) => {
+            void notesState.flushNoteSave(noteId);
+        },
+    });
+
+    // Синхронизируем активную заметку (для сайдбара, суммаризации и хоткеев) с активной панелью
+    useEffect(() => {
+        if (!splitLayout.isReady) return;
+        if (splitLayout.activeNoteId !== notesState.activeNoteId) {
+            notesState.setActiveNoteId(splitLayout.activeNoteId);
+        }
+    }, [
+        splitLayout.isReady,
+        splitLayout.activeNoteId,
+        notesState.activeNoteId,
+        notesState.setActiveNoteId,
+    ]);
+
     const chat = useChat({
         onCreateNoteFromChat: async (title, text, folder) => {
-            const created = await notesState.createNote(title, folder, text, { select: true });
-            return created !== null;
+            const created = await notesState.createNote(title, folder, text, { select: false });
+            if (created) {
+                splitLayout.openNoteInActivePane(created.id, { newTab: true });
+                return true;
+            }
+            return false;
         },
     });
 
@@ -85,13 +112,16 @@ export function MainLayout() {
             <SidebarContainer
                 ref={sidebarRef}
                 notesState={notesState}
+                onOpenNote={splitLayout.openNoteInActivePane}
+                onOpenNoteInSplit={splitLayout.openNoteInSplit}
                 onChatVoiceStart={handleChatVoiceStart}
                 onSummarize={handleTriggerSummarize}
                 onOcr={handleTriggerOcr}
             />
 
-            <EditorContainer
+            <WorkspaceContainer
                 notesState={notesState}
+                splitLayout={splitLayout}
                 isChatOpen={isChatOpen}
                 onToggleChat={() => setIsChatOpen(!isChatOpen)}
                 voice={voice}
@@ -107,6 +137,7 @@ export function MainLayout() {
                 chat={chat}
                 voiceFolder={voiceChatFolder}
                 onResetVoiceFolder={() => setVoiceChatFolder(ROOT_FOLDER_NAME)}
+                onOpenNote={(noteId) => splitLayout.openNoteInActivePane(noteId, { newTab: true })}
             />
 
             <ConfirmModal

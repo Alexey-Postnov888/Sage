@@ -77,7 +77,7 @@ export function RichNoteEditor({
     return (
         <div
             {...dragHandlers}
-            className="flex-1 h-full p-6 bg-[#121212] overflow-hidden flex flex-col relative"
+            className="flex-1 min-h-0 px-5 py-4 bg-[#121212] overflow-hidden flex flex-col relative"
         >
             <FileDropOverlay isVisible={isDragging} />
 
