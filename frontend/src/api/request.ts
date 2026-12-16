@@ -15,10 +15,15 @@ export async function request<T = void>(url: string, init?: RequestInit): Promis
         return undefined as T;
     }
 
-    const contentType = res.headers.get('Content-Type') || '';
-    if (contentType.includes('application/json')) {
-        return (await res.json()) as T;
+    const text = await res.text();
+    if (!text) {
+        return undefined as T;
     }
 
-    return (await res.text()) as unknown as T;
+    const contentType = res.headers.get('Content-Type') || '';
+    if (contentType.includes('application/json')) {
+        return JSON.parse(text) as T;
+    }
+
+    return text as unknown as T;
 }

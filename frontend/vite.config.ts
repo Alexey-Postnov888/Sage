@@ -1,6 +1,16 @@
+import fs from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+
+const isDocker = fs.existsSync('/.dockerenv')
+
+const targets = {
+  content: isDocker ? 'http://content-service:8080' : 'http://localhost:8087',
+  voice: isDocker ? 'http://voice-service:8000' : 'http://localhost:8086',
+  summary: isDocker ? 'http://summary-service:8080' : 'http://localhost:8084',
+  ocr: isDocker ? 'http://ocr-service:8080' : 'http://localhost:8089',
+}
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -10,38 +20,37 @@ export default defineConfig({
     watch: { usePolling: true },
     proxy: {
       '/api/notes': {
-        target: 'http://content-service:8080',
+        target: targets.content,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
       '/api/project': {
-        target: 'http://content-service:8080',
+        target: targets.content,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
-      // ДОБАВЛЯЕМ ЭТОТ БЛОК:
       '/api/files': {
-        target: 'http://content-service:8080',
+        target: targets.content,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
       '/api/workspace': {
-        target: 'http://content-service:8080',
+        target: targets.content,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
       '/api/voice': {
-        target: 'http://voice-service:8000',
+        target: targets.voice,
         changeOrigin: true,
       },
       '/api/summarize': {
-        target: 'http://summary-service:8080',
+        target: targets.summary,
         changeOrigin: true,
       },
       '/api/ocr': {
-        target: 'http://ocr-service:8080',
+        target: targets.ocr,
         changeOrigin: true,
       },
-    }
-  }
+    },
+  },
 })
