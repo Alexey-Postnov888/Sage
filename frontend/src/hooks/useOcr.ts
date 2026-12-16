@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { OCR_SUPPORTED_EXTENSIONS } from '../api/constants';
 import { filesApi, ocrApi, type UploadedFileData } from '../api/contentService';
+import { formatFilename, normalizeExtension } from '../utils/fileNameUtils';
 
 export interface UploadAndRecognizeResult {
     fileData: UploadedFileData | null;
@@ -13,12 +14,6 @@ export interface UseOcrResult {
     isOcrLoading: boolean;
     uploadAndRecognize: (file: File, noteId: string) => Promise<UploadAndRecognizeResult>;
 }
-
-const formatFilename = (filename: string, extension: string): string => {
-    if (!extension) return filename;
-    const suffix = `.${extension}`;
-    return filename.toLowerCase().endsWith(suffix.toLowerCase()) ? filename : `${filename}${suffix}`;
-};
 
 export function buildAttachmentMarkdown(fileData: UploadedFileData, recognizedText: string | null): string {
     const downloadUrl = `/api/files/download/${fileData.id}`;
@@ -54,15 +49,16 @@ export function useOcr(): UseOcrResult {
                 };
             }
 
-            const normalizedExt = (uploaded.extension || file.name.split('.').pop() || '').toLowerCase();
+            const fallbackExt = file.name.includes('.') ? file.name.split('.').pop() : '';
+            const normalizedExt = normalizeExtension(uploaded.extension || fallbackExt);
             const isOcrSupported = (OCR_SUPPORTED_EXTENSIONS as readonly string[]).includes(normalizedExt);
 
             const fileData: UploadedFileData = {
                 id: uploaded.id,
-                filename: formatFilename(uploaded.filename, uploaded.extension),
+                filename: formatFilename(uploaded.filename || file.name, normalizedExt),
                 bucket: uploaded.bucket,
                 key: uploaded.key,
-                extension: uploaded.extension,
+                extension: normalizedExt,
             };
 
             let recognizedText: string | null = null;

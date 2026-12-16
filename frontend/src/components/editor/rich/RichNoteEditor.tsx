@@ -24,6 +24,7 @@ interface RichNoteEditorProps {
     isRecording: boolean;
     isVoiceLoading: boolean;
     isVoiceDisabled: boolean;
+    onDownloadError?: (message: string) => void;
 }
 
 export function RichNoteEditor({
@@ -43,6 +44,7 @@ export function RichNoteEditor({
                                    isRecording,
                                    isVoiceLoading,
                                    isVoiceDisabled,
+                                   onDownloadError,
                                }: RichNoteEditorProps) {
     const editor = useRichEditor({
         content,
@@ -105,6 +107,7 @@ export function RichNoteEditor({
                 isResizing={isResizing}
                 onStartResize={startResize}
                 onResetWidth={resetWidth}
+                onDownloadError={onDownloadError}
             />
         </div>
     );

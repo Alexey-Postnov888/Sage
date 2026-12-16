@@ -26,6 +26,9 @@ export function useRichEditor({
         extensions: [
             StarterKit.configure({
                 heading: { levels: [1, 2, 3] },
+                link: {
+                    openOnClick: false,
+                },
             }),
         ],
         content: markdownToHtml(content),

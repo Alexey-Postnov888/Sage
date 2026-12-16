@@ -121,6 +121,7 @@ export function EditorContainer({
                 isRecording={isEditorRecording}
                 isVoiceLoading={isEditorVoiceLoading}
                 isVoiceDisabled={isEditorVoiceDisabled}
+                onDownloadError={(message) => addMessage('assistant', `Ошибка скачивания: ${message}`)}
             />
         </div>
     );
