@@ -13,7 +13,7 @@ interface SidebarContainerProps {
 
 export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContainerProps) {
     const {
-        notes, folders, activeNoteId, selectNote, createNote, deleteNote,
+        notes, folders, activeNoteId, isLoading, selectNote, createNote, deleteNote,
         createFolder, renameNote, renameFolder, deleteFolder,
     } = notesState;
 
@@ -74,7 +74,6 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
             return [
                 { label: 'Открыть', onClick: () => selectNote(note) },
                 { label: 'Переименовать', onClick: () => handleStartRenameNote(note.id) },
-                { label: 'Скопировать', onClick: () => console.log('Копирование...') },
                 { label: '---', onClick: () => {} },
                 { label: 'Удалить', onClick: () => void deleteNote(note.id), danger: true },
             ];
@@ -85,7 +84,6 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
                 { label: 'Создать заметку', onClick: () => handleStartCreateNote(menuContext.name) },
                 { label: 'Голосовая заметка', onClick: () => onChatVoiceStart(menuContext.name) },
                 { label: 'Переименовать', onClick: () => handleStartRenameFolder(menuContext.name) },
-                { label: 'Вставить заметку', onClick: () => console.log('Вставка...') },
                 { label: '---', onClick: () => {} },
                 { label: 'Удалить папку', onClick: () => setFolderToDelete(menuContext.name), danger: true },
             ];
@@ -99,6 +97,7 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
                 notes={notes}
                 folders={folders}
                 activeNoteId={activeNoteId}
+                isLoading={isLoading}
                 isCreatingFolder={isCreatingFolder}
                 isCreatingNote={isCreatingNote}
                 renamingNoteId={renamingNoteId}

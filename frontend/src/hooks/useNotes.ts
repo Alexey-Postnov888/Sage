@@ -9,7 +9,10 @@ export function useNotes() {
     const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
     const [content, setContent] = useState('');
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [rootProjectId, setRootProjectId] = useState<string | null>(null);
+
+    const clearError = () => setError(null);
 
     const fetchData = async (selectFirst: boolean = false): Promise<Note[]> => {
         try {
@@ -55,8 +58,9 @@ export function useNotes() {
             }
 
             return mappedNotes;
-        } catch (error) {
-            console.error('Ошибка загрузки данных:', error);
+        } catch (err) {
+            console.error('Ошибка загрузки данных:', err);
+            setError('Не удалось загрузить заметки с сервера.');
             return [];
         }
     };
@@ -94,8 +98,9 @@ export function useNotes() {
             }
 
             return createdNote;
-        } catch (e) {
-            console.error('Ошибка создания заметки:', e);
+        } catch (err) {
+            console.error('Ошибка создания заметки:', err);
+            setError('Не удалось создать заметку.');
             return null;
         }
     };
@@ -105,8 +110,9 @@ export function useNotes() {
         try {
             await projectsApi.create(DEFAULT_WORKSPACE_ID, folderName);
             await fetchData();
-        } catch (e) {
-            console.error('Ошибка создания папки:', e);
+        } catch (err) {
+            console.error('Ошибка создания папки:', err);
+            setError('Не удалось создать папку.');
         }
     };
 
@@ -118,31 +124,37 @@ export function useNotes() {
                 setActiveNoteId(null);
                 setContent('');
             }
-        } catch (e) {
-            console.error('Ошибка удаления:', e);
+        } catch (err) {
+            console.error('Ошибка удаления:', err);
+            setError('Не удалось удалить заметку.');
         }
     };
 
-    const saveContent = async (targetNoteId?: string, textToSave?: string, noteTitle?: string) => {
+    const saveContent = async (
+        targetNoteId?: string,
+        textToSave?: string,
+        noteTitle?: string
+    ): Promise<boolean> => {
         const id = targetNoteId || activeNoteId;
-        if (!id) return;
+        if (!id) return false;
 
         const existingNote = notes.find((n) => n.id === id);
         const folderName = existingNote ? existingNote.folder : ROOT_FOLDER_NAME;
         const title = noteTitle || (existingNote ? existingNote.title : 'Новая заметка');
         const finalText = textToSave !== undefined ? textToSave : content;
 
-        try {
-            const targetFolder = folders.find((f) => f.title === folderName);
-            const projectId = targetFolder ? targetFolder.id : rootProjectId;
+        const targetFolder = folders.find((f) => f.title === folderName);
+        const projectId = targetFolder ? targetFolder.id : rootProjectId;
+        if (!projectId) return false;
 
-            if (projectId) {
-                await notesApi.update(id, projectId, title, finalText);
-                setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, content: finalText, title } : n)));
-            }
-        } catch (e) {
-            console.error('Ошибка сохранения:', e);
-            alert('Не удалось сохранить заметку');
+        try {
+            await notesApi.update(id, projectId, title, finalText);
+            setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, content: finalText, title } : n)));
+            return true;
+        } catch (err) {
+            console.error('Ошибка сохранения:', err);
+            setError('Не удалось сохранить заметку.');
+            return false;
         }
     };
 
@@ -157,8 +169,9 @@ export function useNotes() {
         try {
             await projectsApi.update(folder.id, DEFAULT_WORKSPACE_ID, newName);
             await fetchData();
-        } catch (e) {
-            console.error('Ошибка переименования папки:', e);
+        } catch (err) {
+            console.error('Ошибка переименования папки:', err);
+            setError('Не удалось переименовать папку.');
         }
     };
 
@@ -166,16 +179,16 @@ export function useNotes() {
         const note = notes.find((n) => n.id === id);
         if (!note || !newTitle.trim()) return;
 
-        try {
-            const targetFolder = folders.find((f) => f.title === note.folder);
-            const projectId = targetFolder ? targetFolder.id : rootProjectId;
+        const targetFolder = folders.find((f) => f.title === note.folder);
+        const projectId = targetFolder ? targetFolder.id : rootProjectId;
+        if (!projectId) return;
 
-            if (projectId) {
-                await notesApi.update(id, projectId, newTitle, note.content);
-                await fetchData();
-            }
-        } catch (e) {
-            console.error('Ошибка переименования заметки:', e);
+        try {
+            await notesApi.update(id, projectId, newTitle, note.content);
+            await fetchData();
+        } catch (err) {
+            console.error('Ошибка переименования заметки:', err);
+            setError('Не удалось переименовать заметку.');
         }
     };
 
@@ -185,15 +198,16 @@ export function useNotes() {
 
         try {
             await projectsApi.delete(folder.id);
-            await fetchData();
-        } catch (e) {
-            console.error('Ошибка удаления папки:', e);
-            alert('Не удалось удалить папку');
+            const updatedNotes = await fetchData();
+            if (activeNoteId && !updatedNotes.some((n) => n.id === activeNoteId)) {
+                setActiveNoteId(null);
+                setContent('');
+            }
+        } catch (err) {
+            console.error('Ошибка удаления папки:', err);
+            setError('Не удалось удалить папку.');
         }
     };
-
-    const copyNote = () => {};
-    const pasteNote = () => {};
 
     const folderNames = folders.map((f) => f.title);
 
@@ -212,9 +226,9 @@ export function useNotes() {
         renameNote,
         renameFolder,
         deleteFolder,
-        copyNote,
-        pasteNote,
         isLoading,
+        error,
+        clearError,
         fetchData,
         setActiveNoteId,
     };

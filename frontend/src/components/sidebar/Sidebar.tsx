@@ -1,4 +1,4 @@
-import { Plus, Folder, FolderPlus } from 'lucide-react';
+import { Plus, Folder, FolderPlus, Loader2 } from 'lucide-react';
 import { FolderItem } from './FolderItem';
 import { NewItemInput } from './NewItemInput';
 import { NoteItem } from './NoteItem';
@@ -9,6 +9,7 @@ interface SidebarProps {
     notes: Note[];
     folders: string[];
     activeNoteId: string | null;
+    isLoading: boolean;
     isCreatingFolder: boolean;
     isCreatingNote: { folder: string } | null;
     renamingNoteId: string | null;
@@ -59,70 +60,79 @@ export function Sidebar(props: SidebarProps) {
             </div>
 
             <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
-                {/* Корневая папка (root) — показывается всегда */}
-                {hasRootFolder && (
-                    <div className="mb-4">
-                        <div className="flex items-center gap-1.5 p-1.5 text-gray-500">
-                            <Folder size={14} className="text-gray-600" />
-                            <span className="text-xs font-medium tracking-wider">{ROOT_FOLDER_NAME}</span>
-                        </div>
-                        <div className="ml-4 mt-1 space-y-0.5">
-                            {isCreatingRootNote && (
-                                <NewItemInput
-                                    type="note"
-                                    onSave={(name) => props.onSaveNewNote(name, ROOT_FOLDER_NAME)}
-                                    onCancel={props.onCancelCreateNote}
-                                />
-                            )}
-                            {rootNotes.map((note) => (
-                                <NoteItem
-                                    key={note.id}
-                                    title={note.title}
-                                    isActive={note.id === props.activeNoteId}
-                                    isRenaming={note.id === props.renamingNoteId}
-                                    onClick={() => props.onSelectNote(note)}
-                                    onContextMenu={(e) => props.onContextMenu(e, { type: 'note', id: note.id, x: e.clientX, y: e.clientY })}
-                                    onStartRename={() => props.onStartRenameNote(note.id)}
-                                    onRename={(newTitle) => props.onRenameNote(note.id, newTitle)}
-                                    onCancelRename={props.onCancelRenameNote}
+                {props.isLoading ? (
+                    <div className="flex items-center justify-center gap-2 text-gray-500 text-xs mt-8">
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Загрузка заметок...</span>
+                    </div>
+                ) : (
+                    <>
+                        {/* Корневая папка (root) — показывается всегда */}
+                        {hasRootFolder && (
+                            <div className="mb-4">
+                                <div className="flex items-center gap-1.5 p-1.5 text-gray-500">
+                                    <Folder size={14} className="text-gray-600" />
+                                    <span className="text-xs font-medium tracking-wider">{ROOT_FOLDER_NAME}</span>
+                                </div>
+                                <div className="ml-4 mt-1 space-y-0.5">
+                                    {isCreatingRootNote && (
+                                        <NewItemInput
+                                            type="note"
+                                            onSave={(name) => props.onSaveNewNote(name, ROOT_FOLDER_NAME)}
+                                            onCancel={props.onCancelCreateNote}
+                                        />
+                                    )}
+                                    {rootNotes.map((note) => (
+                                        <NoteItem
+                                            key={note.id}
+                                            title={note.title}
+                                            isActive={note.id === props.activeNoteId}
+                                            isRenaming={note.id === props.renamingNoteId}
+                                            onClick={() => props.onSelectNote(note)}
+                                            onContextMenu={(e) => props.onContextMenu(e, { type: 'note', id: note.id, x: e.clientX, y: e.clientY })}
+                                            onStartRename={() => props.onStartRenameNote(note.id)}
+                                            onRename={(newTitle) => props.onRenameNote(note.id, newTitle)}
+                                            onCancelRename={props.onCancelRenameNote}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Остальные папки (кроме root) */}
+                        {props.isCreatingFolder && (
+                            <NewItemInput
+                                type="folder"
+                                onSave={props.onSaveNewFolder}
+                                onCancel={props.onCancelCreateFolder}
+                            />
+                        )}
+
+                        {props.folders
+                            .filter((f) => f !== ROOT_FOLDER_NAME)
+                            .map((folder) => (
+                                <FolderItem
+                                    key={folder}
+                                    folder={folder}
+                                    notes={props.notes.filter((n) => n.folder === folder)}
+                                    activeNoteId={props.activeNoteId}
+                                    isRenaming={folder === props.renamingFolderName}
+                                    renamingNoteId={props.renamingNoteId}
+                                    onStartRenameFolder={() => props.onStartRenameFolder(folder)}
+                                    onCancelRenameFolder={props.onCancelRenameFolder}
+                                    onRenameFolder={props.onRenameFolder}
+                                    onSelectNote={props.onSelectNote}
+                                    onStartRenameNote={props.onStartRenameNote}
+                                    onCancelRenameNote={props.onCancelRenameNote}
+                                    onRenameNote={props.onRenameNote}
+                                    onCreateNote={props.onSaveNewNote}
+                                    onContextMenu={props.onContextMenu}
+                                    isCreatingNoteHere={props.isCreatingNote?.folder === folder}
+                                    onCancelCreateNote={props.onCancelCreateNote}
                                 />
                             ))}
-                        </div>
-                    </div>
+                    </>
                 )}
-
-                {/* Остальные папки (кроме root) */}
-                {props.isCreatingFolder && (
-                    <NewItemInput
-                        type="folder"
-                        onSave={props.onSaveNewFolder}
-                        onCancel={props.onCancelCreateFolder}
-                    />
-                )}
-
-                {props.folders
-                    .filter((f) => f !== ROOT_FOLDER_NAME)
-                    .map((folder) => (
-                        <FolderItem
-                            key={folder}
-                            folder={folder}
-                            notes={props.notes.filter((n) => n.folder === folder)}
-                            activeNoteId={props.activeNoteId}
-                            isRenaming={folder === props.renamingFolderName}
-                            renamingNoteId={props.renamingNoteId}
-                            onStartRenameFolder={() => props.onStartRenameFolder(folder)}
-                            onCancelRenameFolder={props.onCancelRenameFolder}
-                            onRenameFolder={props.onRenameFolder}
-                            onSelectNote={props.onSelectNote}
-                            onStartRenameNote={props.onStartRenameNote}
-                            onCancelRenameNote={props.onCancelRenameNote}
-                            onRenameNote={props.onRenameNote}
-                            onCreateNote={props.onSaveNewNote}
-                            onContextMenu={props.onContextMenu}
-                            isCreatingNoteHere={props.isCreatingNote?.folder === folder}
-                            onCancelCreateNote={props.onCancelCreateNote}
-                        />
-                    ))}
             </div>
         </div>
     );

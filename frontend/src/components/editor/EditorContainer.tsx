@@ -19,7 +19,7 @@ export function EditorContainer({
                                     voice,
                                     addMessage,
                                 }: EditorContainerProps) {
-    const { activeNoteId, activeNote, content, setContent, saveContent, renameNote } = notesState;
+    const { activeNoteId, activeNote, content, setContent, saveContent, renameNote, isLoading } = notesState;
     const { isOcrLoading, uploadAndRecognize } = useOcr();
 
     const isEditorRecording = voice.isRecording && voice.activeTarget === 'editor';
@@ -27,8 +27,9 @@ export function EditorContainer({
     const isEditorVoiceDisabled = voice.activeTarget !== null && voice.activeTarget !== 'editor';
 
     const handleSaveNote = async () => {
-        if (activeNoteId && activeNote) {
-            await saveContent(activeNoteId, content, activeNote.title);
+        if (!activeNoteId || !activeNote) return;
+        const saved = await saveContent(activeNoteId, content, activeNote.title);
+        if (saved) {
             addMessage('assistant', 'Заметка сохранена!');
         }
     };
@@ -44,8 +45,10 @@ export function EditorContainer({
                 if (text.trim()) {
                     const newContent = content ? `${content}\n\n${text.trim()}` : text.trim();
                     setContent(newContent);
-                    await saveContent(activeNoteId, newContent, activeNote.title);
-                    addMessage('assistant', 'Текст добавлен в заметку.');
+                    const saved = await saveContent(activeNoteId, newContent, activeNote.title);
+                    if (saved) {
+                        addMessage('assistant', 'Текст добавлен в заметку.');
+                    }
                 } else {
                     addMessage('assistant', 'Речь не распознана или запись слишком короткая.');
                 }
@@ -73,7 +76,8 @@ export function EditorContainer({
             const finalContent = content ? `${content}\n\n${attachmentMarkdown}` : attachmentMarkdown;
 
             setContent(finalContent);
-            await saveContent(activeNoteId, finalContent, activeNote.title);
+            const saved = await saveContent(activeNoteId, finalContent, activeNote.title);
+            if (!saved) return;
 
             if (ocrError) {
                 addMessage('assistant', `Файл "${fileData.filename}" прикреплен и сохранен, но OCR завершился с ошибкой: ${ocrError}`);
@@ -103,6 +107,7 @@ export function EditorContainer({
                 onChangeContent={setContent}
                 onSave={handleSaveNote}
                 activeNoteId={activeNoteId}
+                isLoading={isLoading}
                 onUploadFile={(file) => void handleUploadFile(file)}
                 isFileUploading={isOcrLoading}
                 onRecordVoice={handleEditorRecordVoice}

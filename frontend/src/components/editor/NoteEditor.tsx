@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import MDEditor from '@uiw/react-md-editor';
+import { FileText, Loader2 } from 'lucide-react';
 import { EditorToolbar, type EditorMode } from './EditorToolbar';
 
 interface NoteEditorProps {
@@ -7,6 +8,7 @@ interface NoteEditorProps {
     onChangeContent: (val: string) => void;
     onSave: () => void;
     activeNoteId: string | null;
+    isLoading: boolean;
     onUploadFile: (file: File) => void;
     isFileUploading: boolean;
     onRecordVoice: () => void;
@@ -20,6 +22,7 @@ export function NoteEditor({
                                onChangeContent,
                                onSave,
                                activeNoteId,
+                               isLoading,
                                onUploadFile,
                                isFileUploading,
                                onRecordVoice,
@@ -28,6 +31,24 @@ export function NoteEditor({
                                isVoiceDisabled,
                            }: NoteEditorProps) {
     const [mode, setMode] = useState<EditorMode>('live');
+
+    if (isLoading) {
+        return (
+            <div className="flex-1 h-full bg-[#121212] flex items-center justify-center gap-2 text-gray-500 text-sm">
+                <Loader2 size={18} className="animate-spin" />
+                <span>Загрузка...</span>
+            </div>
+        );
+    }
+
+    if (!activeNoteId) {
+        return (
+            <div className="flex-1 h-full bg-[#121212] flex flex-col items-center justify-center gap-3 text-gray-500">
+                <FileText size={32} className="text-gray-700" />
+                <p className="text-sm">Выберите заметку слева или создайте новую</p>
+            </div>
+        );
+    }
 
     return (
         <div className="flex-1 h-full p-6 bg-[#121212] overflow-hidden flex flex-col" data-color-mode="dark">
