@@ -2,12 +2,16 @@ package ru.sage.contentservice.domain.usecase.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import ru.sage.contentservice.data.clent.CommandClient;
 import ru.sage.contentservice.domain.model.WorkspaceDomain;
 import ru.sage.contentservice.domain.repository.WorkspaceRepository;
 //import ru.sage.contentservice.domain.security.CurrentUserProvider;
 import ru.sage.contentservice.domain.usecase.WorkspaceUseCase;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -16,10 +20,11 @@ public class WorkspaceUseCaseImpl implements WorkspaceUseCase {
 //    private final CurrentUserProvider userProvider;
     private final WorkspaceRepository repository;
 
+
     @Autowired
     WorkspaceUseCaseImpl(
 //            CurrentUserProvider userProvider,
-            WorkspaceRepository repository) {
+            WorkspaceRepository repository, CommandClient commandClient, ObjectMapper mapper) {
 
 //        this.userProvider = userProvider;
         this.repository = repository;
@@ -28,7 +33,8 @@ public class WorkspaceUseCaseImpl implements WorkspaceUseCase {
     @Override
     public WorkspaceDomain createWorkspace(String title, String userId) {
 //        String userId = userProvider.getCurrentUserId();
-        return repository.createWorkspace(userId, title);
+        var workspace = repository.createWorkspace(userId, title);
+        return workspace;
     }
 
     @Override
