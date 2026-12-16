@@ -2,14 +2,14 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import type { Note } from '../types';
 import { DEFAULT_WORKSPACE_ID, ROOT_FOLDER_NAME } from '../api/constants';
 import { notesApi, projectsApi, type BackendProject } from '../api/contentService';
-import { useAutoSave } from './useAutoSave';
+import { useMultiAutoSave } from './useMultiAutoSave';
 
 const ACTIVE_NOTE_STORAGE_KEY = 'sage_active_note_id';
-const PENDING_DRAFT_STORAGE_KEY = 'sage_pending_note_draft';
+const PENDING_DRAFTS_STORAGE_KEY = 'sage_pending_note_drafts';
 
-interface PendingNoteDraft {
-    id: string;
-    content: string;
+interface NoteHistory {
+    past: string[];
+    future: string[];
 }
 
 function readSavedActiveNoteId(): string | null {
@@ -20,102 +20,220 @@ function readSavedActiveNoteId(): string | null {
     }
 }
 
-function readPendingDraft(): PendingNoteDraft | null {
+function readPendingDrafts(): Record<string, string> {
     try {
-        const raw = localStorage.getItem(PENDING_DRAFT_STORAGE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as Partial<PendingNoteDraft>;
-        if (typeof parsed.id === 'string' && typeof parsed.content === 'string') {
-            return { id: parsed.id, content: parsed.content };
+        const raw = localStorage.getItem(PENDING_DRAFTS_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as unknown;
+        if (!parsed || typeof parsed !== 'object') return {};
+
+        const result: Record<string, string> = {};
+        for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+            if (typeof value === 'string') {
+                result[key] = value;
+            }
         }
-        return null;
+        return result;
     } catch {
-        return null;
+        return {};
+    }
+}
+
+function writePendingDrafts(map: Record<string, string>): void {
+    try {
+        if (Object.keys(map).length === 0) {
+            localStorage.removeItem(PENDING_DRAFTS_STORAGE_KEY);
+        } else {
+            localStorage.setItem(PENDING_DRAFTS_STORAGE_KEY, JSON.stringify(map));
+        }
+    } catch {
+        // игнорируем ошибки доступа к localStorage
     }
 }
 
 function savePendingDraft(id: string, content: string): void {
-    try {
-        localStorage.setItem(PENDING_DRAFT_STORAGE_KEY, JSON.stringify({ id, content }));
-    } catch {
-        // игнорируем ошибки доступа к localStorage
-    }
+    const current = readPendingDrafts();
+    current[id] = content;
+    writePendingDrafts(current);
 }
 
-function clearPendingDraft(id?: string): void {
-    try {
-        if (!id) {
-            localStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
-            return;
-        }
-        const current = readPendingDraft();
-        if (current && current.id === id) {
-            localStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
-        }
-    } catch {
-        // игнорируем ошибки доступа к localStorage
-    }
+function clearPendingDraft(id: string): void {
+    const current = readPendingDrafts();
+    if (!(id in current)) return;
+    delete current[id];
+    writePendingDrafts(current);
 }
 
 export function useNotes() {
     const [notes, setNotes] = useState<Note[]>([]);
     const [folders, setFolders] = useState<BackendProject[]>([]);
     const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
-    const [content, setContent] = useState('');
-    const [history, setHistory] = useState<{ past: string[]; future: string[] }>({ past: [], future: [] });
+    const [drafts, setDrafts] = useState<Record<string, string>>({});
+    const [histories, setHistories] = useState<Record<string, NoteHistory>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [rootProjectId, setRootProjectId] = useState<string | null>(null);
 
-    const lastEditTimeRef = useRef(0);
+    const notesRef = useRef<Note[]>(notes);
+    notesRef.current = notes;
+
+    const foldersRef = useRef<BackendProject[]>(folders);
+    foldersRef.current = folders;
+
+    const rootProjectIdRef = useRef<string | null>(rootProjectId);
+    rootProjectIdRef.current = rootProjectId;
+
+    const draftsRef = useRef<Record<string, string>>(drafts);
+    draftsRef.current = drafts;
+
+    const historiesRef = useRef<Record<string, NoteHistory>>(histories);
+    historiesRef.current = histories;
+
+    const lastEditTimeByNoteRef = useRef<Record<string, number>>({});
 
     const clearError = () => setError(null);
 
-    const resetHistory = () => {
-        setHistory({ past: [], future: [] });
-        lastEditTimeRef.current = 0;
-    };
+    const getNoteContent = useCallback(
+        (noteId: string | null): string => {
+            if (!noteId) return '';
+            if (noteId in drafts) return drafts[noteId];
+            return notes.find((n) => n.id === noteId)?.content ?? '';
+        },
+        [drafts, notes]
+    );
 
-    const updateContent = (nextContent: string, immediate: boolean = false) => {
-        if (nextContent === content) return;
+    const isNoteDirty = useCallback(
+        (noteId: string | null): boolean => {
+            if (!noteId || !(noteId in drafts)) return false;
+            const note = notes.find((n) => n.id === noteId);
+            return Boolean(note && drafts[noteId] !== note.content);
+        },
+        [drafts, notes]
+    );
 
-        const now = Date.now();
-        const shouldPush = immediate || now - lastEditTimeRef.current > 400 || history.past.length === 0;
+    const updateNoteContent = useCallback(
+        (noteId: string, nextContent: string, immediate: boolean = false) => {
+            const note = notesRef.current.find((n) => n.id === noteId);
+            const currentContent = draftsRef.current[noteId] ?? note?.content ?? '';
+            if (nextContent === currentContent) return;
 
-        if (shouldPush) {
-            setHistory((prev) => ({
-                past: [...prev.past.slice(-49), content],
-                future: [],
-            }));
-        } else if (history.future.length > 0) {
-            setHistory((prev) => ({ ...prev, future: [] }));
+            const now = Date.now();
+            const lastEdit = lastEditTimeByNoteRef.current[noteId] ?? 0;
+            const currentHistory = historiesRef.current[noteId] ?? { past: [], future: [] };
+            const shouldPush =
+                immediate || now - lastEdit > 400 || currentHistory.past.length === 0;
+
+            if (shouldPush) {
+                const nextHistories = {
+                    ...historiesRef.current,
+                    [noteId]: {
+                        past: [...currentHistory.past.slice(-49), currentContent],
+                        future: [],
+                    },
+                };
+                historiesRef.current = nextHistories;
+                setHistories(nextHistories);
+            } else if (currentHistory.future.length > 0) {
+                const nextHistories = {
+                    ...historiesRef.current,
+                    [noteId]: { ...currentHistory, future: [] },
+                };
+                historiesRef.current = nextHistories;
+                setHistories(nextHistories);
+            }
+
+            lastEditTimeByNoteRef.current[noteId] = immediate ? 0 : now;
+
+            const savedContent = note?.content ?? '';
+            const nextDrafts = { ...draftsRef.current };
+            if (nextContent === savedContent) {
+                delete nextDrafts[noteId];
+            } else {
+                nextDrafts[noteId] = nextContent;
+            }
+            draftsRef.current = nextDrafts;
+            setDrafts(nextDrafts);
+        },
+        []
+    );
+
+    const undoNote = useCallback((noteId: string) => {
+        const noteHistory = historiesRef.current[noteId];
+        if (!noteHistory || noteHistory.past.length === 0) return;
+
+        const note = notesRef.current.find((n) => n.id === noteId);
+        const currentContent = draftsRef.current[noteId] ?? note?.content ?? '';
+        const previous = noteHistory.past[noteHistory.past.length - 1];
+
+        const nextHistories = {
+            ...historiesRef.current,
+            [noteId]: {
+                past: noteHistory.past.slice(0, -1),
+                future: [currentContent, ...noteHistory.future.slice(0, 49)],
+            },
+        };
+        historiesRef.current = nextHistories;
+        setHistories(nextHistories);
+
+        lastEditTimeByNoteRef.current[noteId] = 0;
+
+        const savedContent = note?.content ?? '';
+        const nextDrafts = { ...draftsRef.current };
+        if (previous === savedContent) {
+            delete nextDrafts[noteId];
+        } else {
+            nextDrafts[noteId] = previous;
         }
+        draftsRef.current = nextDrafts;
+        setDrafts(nextDrafts);
+    }, []);
 
-        lastEditTimeRef.current = immediate ? 0 : now;
-        setContent(nextContent);
-    };
+    const redoNote = useCallback((noteId: string) => {
+        const noteHistory = historiesRef.current[noteId];
+        if (!noteHistory || noteHistory.future.length === 0) return;
 
-    const undo = () => {
-        if (history.past.length === 0) return;
-        const previous = history.past[history.past.length - 1];
-        setHistory((prev) => ({
-            past: prev.past.slice(0, -1),
-            future: [content, ...prev.future.slice(0, 49)],
-        }));
-        lastEditTimeRef.current = 0;
-        setContent(previous);
-    };
+        const note = notesRef.current.find((n) => n.id === noteId);
+        const currentContent = draftsRef.current[noteId] ?? note?.content ?? '';
+        const next = noteHistory.future[0];
 
-    const redo = () => {
-        if (history.future.length === 0) return;
-        const next = history.future[0];
-        setHistory((prev) => ({
-            past: [...prev.past.slice(-49), content],
-            future: prev.future.slice(1),
-        }));
-        lastEditTimeRef.current = 0;
-        setContent(next);
-    };
+        const nextHistories = {
+            ...historiesRef.current,
+            [noteId]: {
+                past: [...noteHistory.past.slice(-49), currentContent],
+                future: noteHistory.future.slice(1),
+            },
+        };
+        historiesRef.current = nextHistories;
+        setHistories(nextHistories);
+
+        lastEditTimeByNoteRef.current[noteId] = 0;
+
+        const savedContent = note?.content ?? '';
+        const nextDrafts = { ...draftsRef.current };
+        if (next === savedContent) {
+            delete nextDrafts[noteId];
+        } else {
+            nextDrafts[noteId] = next;
+        }
+        draftsRef.current = nextDrafts;
+        setDrafts(nextDrafts);
+    }, []);
+
+    const canUndoNote = useCallback(
+        (noteId: string | null): boolean => {
+            if (!noteId) return false;
+            return (histories[noteId]?.past.length ?? 0) > 0;
+        },
+        [histories]
+    );
+
+    const canRedoNote = useCallback(
+        (noteId: string | null): boolean => {
+            if (!noteId) return false;
+            return (histories[noteId]?.future.length ?? 0) > 0;
+        },
+        [histories]
+    );
 
     const fetchData = async (restoreInitial: boolean = false): Promise<Note[]> => {
         try {
@@ -154,24 +272,25 @@ export function useNotes() {
                 }));
 
             if (restoreInitial) {
-                const draft = readPendingDraft();
-                if (draft) {
-                    const noteIndex = mappedNotes.findIndex((n) => n.id === draft.id);
-                    if (noteIndex === -1 || mappedNotes[noteIndex].content === draft.content) {
-                        clearPendingDraft(draft.id);
-                    } else {
-                        const noteToSync = mappedNotes[noteIndex];
-                        mappedNotes[noteIndex] = { ...noteToSync, content: draft.content };
+                const pendingDrafts = readPendingDrafts();
+                for (const [draftId, draftContent] of Object.entries(pendingDrafts)) {
+                    const noteIndex = mappedNotes.findIndex((n) => n.id === draftId);
+                    if (noteIndex === -1 || mappedNotes[noteIndex].content === draftContent) {
+                        clearPendingDraft(draftId);
+                        continue;
+                    }
 
-                        const targetFolder = currentProjects.find((p) => p.title === noteToSync.folder);
-                        const projectId = targetFolder?.id || rootFolder?.id;
+                    const noteToSync = mappedNotes[noteIndex];
+                    mappedNotes[noteIndex] = { ...noteToSync, content: draftContent };
 
-                        if (projectId) {
-                            void notesApi
-                                .update(noteToSync.id, projectId, noteToSync.title, draft.content)
-                                .then(() => clearPendingDraft(noteToSync.id))
-                                .catch((err) => console.error('Ошибка синхронизации черновика:', err));
-                        }
+                    const targetFolder = currentProjects.find((p) => p.title === noteToSync.folder);
+                    const projectId = targetFolder?.id || rootFolder?.id;
+
+                    if (projectId) {
+                        void notesApi
+                            .update(noteToSync.id, projectId, noteToSync.title, draftContent)
+                            .then(() => clearPendingDraft(noteToSync.id))
+                            .catch((err) => console.error('Ошибка синхронизации черновика:', err));
                     }
                 }
             }
@@ -185,8 +304,6 @@ export function useNotes() {
                     mappedNotes[0];
 
                 setActiveNoteId(initialNote.id);
-                setContent(initialNote.content);
-                resetHistory();
             }
 
             return mappedNotes;
@@ -215,6 +332,7 @@ export function useNotes() {
     }, [activeNoteId, isLoading]);
 
     const activeNote = notes.find((n) => n.id === activeNoteId) || null;
+    const content = getNoteContent(activeNoteId);
 
     const saveContent = useCallback(
         async (
@@ -226,13 +344,16 @@ export function useNotes() {
             const id = targetNoteId || activeNoteId;
             if (!id) return false;
 
-            const existingNote = notes.find((n) => n.id === id);
+            const existingNote = notesRef.current.find((n) => n.id === id);
             const folderName = existingNote ? existingNote.folder : ROOT_FOLDER_NAME;
             const title = noteTitle || (existingNote ? existingNote.title : 'Новая заметка');
-            const finalText = textToSave !== undefined ? textToSave : content;
+            const finalText =
+                textToSave !== undefined
+                    ? textToSave
+                    : draftsRef.current[id] ?? existingNote?.content ?? '';
 
-            const targetFolder = folders.find((f) => f.title === folderName);
-            const projectId = targetFolder ? targetFolder.id : rootProjectId;
+            const targetFolder = foldersRef.current.find((f) => f.title === folderName);
+            const projectId = targetFolder ? targetFolder.id : rootProjectIdRef.current;
             if (!projectId) return false;
 
             if (options?.keepalive) {
@@ -245,6 +366,12 @@ export function useNotes() {
                 setNotes((prev) =>
                     prev.map((n) => (n.id === id ? { ...n, content: finalText, title } : n))
                 );
+                if (draftsRef.current[id] === finalText) {
+                    const nextDrafts = { ...draftsRef.current };
+                    delete nextDrafts[id];
+                    draftsRef.current = nextDrafts;
+                    setDrafts(nextDrafts);
+                }
                 return true;
             } catch (err) {
                 console.error('Ошибка сохранения:', err);
@@ -254,17 +381,37 @@ export function useNotes() {
                 return false;
             }
         },
-        [activeNoteId, content, folders, notes, rootProjectId]
+        [activeNoteId]
     );
 
-    const { saveStatus, isDirty, saveNow, flushSave, cancelAutoSave } = useAutoSave({
-        noteId: activeNote?.id ?? null,
-        title: activeNote?.title ?? null,
-        content,
-        savedContent: activeNote?.content ?? null,
+    const {
+        getSaveStatus,
+        saveNoteNow,
+        flushNoteSave,
+        flushAllDirty,
+        cancelNoteAutoSave,
+    } = useMultiAutoSave({
+        notes,
+        drafts,
         onSave: (id, text, title, options) => saveContent(id, text, title, options),
         intervalMs: 60_000,
     });
+
+    const setContent = useCallback(
+        (nextContent: string) => {
+            if (!activeNoteId) return;
+            const saved = notesRef.current.find((n) => n.id === activeNoteId)?.content ?? '';
+            const nextDrafts = { ...draftsRef.current };
+            if (nextContent === saved) {
+                delete nextDrafts[activeNoteId];
+            } else {
+                nextDrafts[activeNoteId] = nextContent;
+            }
+            draftsRef.current = nextDrafts;
+            setDrafts(nextDrafts);
+        },
+        [activeNoteId]
+    );
 
     const createNote = async (
         title: string,
@@ -273,15 +420,15 @@ export function useNotes() {
         options?: { select?: boolean }
     ): Promise<Note | null> => {
         if (!title.trim()) return null;
-        const targetFolder = folders.find((f) => f.title === folderName);
-        const projectId = targetFolder ? targetFolder.id : rootProjectId;
+        const targetFolder = foldersRef.current.find((f) => f.title === folderName);
+        const projectId = targetFolder ? targetFolder.id : rootProjectIdRef.current;
         if (!projectId) return null;
 
-        if (options?.select) {
-            await flushSave();
+        if (options?.select && activeNoteId) {
+            await flushNoteSave(activeNoteId);
         }
 
-        const existingIds = new Set(notes.map((n) => n.id));
+        const existingIds = new Set(notesRef.current.map((n) => n.id));
 
         try {
             await notesApi.create(projectId, title, initialText);
@@ -293,8 +440,6 @@ export function useNotes() {
 
             if (createdNote && options?.select) {
                 setActiveNoteId(createdNote.id);
-                setContent(createdNote.content);
-                resetHistory();
             }
 
             return createdNote;
@@ -306,7 +451,7 @@ export function useNotes() {
     };
 
     const createFolder = async (folderName: string) => {
-        if (!folderName.trim() || folders.some((f) => f.title === folderName)) return;
+        if (!folderName.trim() || foldersRef.current.some((f) => f.title === folderName)) return;
         try {
             await projectsApi.create(DEFAULT_WORKSPACE_ID, folderName);
             await fetchData();
@@ -317,21 +462,33 @@ export function useNotes() {
     };
 
     const deleteNote = async (id: string) => {
-        if (activeNoteId === id) {
-            cancelAutoSave();
-        }
+        cancelNoteAutoSave(id);
         clearPendingDraft(id);
 
         try {
             await notesApi.delete(id);
-            const remainingNotes = notes.filter((n) => n.id !== id);
+            const remainingNotes = notesRef.current.filter((n) => n.id !== id);
             setNotes(remainingNotes);
+
+            if (id in draftsRef.current) {
+                const nextDrafts = { ...draftsRef.current };
+                delete nextDrafts[id];
+                draftsRef.current = nextDrafts;
+                setDrafts(nextDrafts);
+            }
+
+            if (id in historiesRef.current) {
+                const nextHistories = { ...historiesRef.current };
+                delete nextHistories[id];
+                historiesRef.current = nextHistories;
+                setHistories(nextHistories);
+            }
+
+            delete lastEditTimeByNoteRef.current[id];
 
             if (activeNoteId === id) {
                 const nextNote = remainingNotes[0] || null;
                 setActiveNoteId(nextNote?.id ?? null);
-                setContent(nextNote?.content ?? '');
-                resetHistory();
             }
         } catch (err) {
             console.error('Ошибка удаления:', err);
@@ -342,38 +499,29 @@ export function useNotes() {
     const selectNote = (note: Note) => {
         if (note.id === activeNoteId) return;
 
-        if (activeNote && isDirty) {
-            const prevId = activeNote.id;
-            const prevContent = content;
-            setNotes((prev) =>
-                prev.map((n) => (n.id === prevId ? { ...n, content: prevContent } : n))
-            );
-            void flushSave();
+        if (activeNoteId) {
+            void flushNoteSave(activeNoteId);
         }
 
         setActiveNoteId(note.id);
-        setContent(note.content);
-        resetHistory();
     };
 
     const moveNote = async (id: string, targetFolderName: string): Promise<boolean> => {
-        const note = notes.find((n) => n.id === id);
+        const note = notesRef.current.find((n) => n.id === id);
         if (!note || note.folder === targetFolderName) return false;
 
-        const targetFolder = folders.find((f) => f.title === targetFolderName);
+        const targetFolder = foldersRef.current.find((f) => f.title === targetFolderName);
         const projectId = targetFolder
             ? targetFolder.id
             : targetFolderName === ROOT_FOLDER_NAME
-                ? rootProjectId
+                ? rootProjectIdRef.current
                 : null;
         if (!projectId) return false;
 
         const previousFolder = note.folder;
-        const textToPersist = id === activeNoteId ? content : note.content;
+        const textToPersist = draftsRef.current[id] ?? note.content;
 
-        if (id === activeNoteId) {
-            cancelAutoSave();
-        }
+        cancelNoteAutoSave(id);
 
         setNotes((prev) =>
             prev.map((n) =>
@@ -384,6 +532,12 @@ export function useNotes() {
         try {
             await notesApi.update(id, projectId, note.title, textToPersist);
             clearPendingDraft(id);
+            if (draftsRef.current[id] === textToPersist) {
+                const nextDrafts = { ...draftsRef.current };
+                delete nextDrafts[id];
+                draftsRef.current = nextDrafts;
+                setDrafts(nextDrafts);
+            }
             return true;
         } catch (err) {
             console.error('Ошибка перемещения заметки:', err);
@@ -396,7 +550,7 @@ export function useNotes() {
     };
 
     const renameFolder = async (oldName: string, newName: string) => {
-        const folder = folders.find((f) => f.title === oldName);
+        const folder = foldersRef.current.find((f) => f.title === oldName);
         if (!folder || !newName.trim()) return;
         try {
             await projectsApi.update(folder.id, DEFAULT_WORKSPACE_ID, newName);
@@ -408,17 +562,15 @@ export function useNotes() {
     };
 
     const renameNote = async (id: string, newTitle: string) => {
-        const note = notes.find((n) => n.id === id);
+        const note = notesRef.current.find((n) => n.id === id);
         if (!note || !newTitle.trim()) return;
 
-        const targetFolder = folders.find((f) => f.title === note.folder);
-        const projectId = targetFolder ? targetFolder.id : rootProjectId;
+        const targetFolder = foldersRef.current.find((f) => f.title === note.folder);
+        const projectId = targetFolder ? targetFolder.id : rootProjectIdRef.current;
         if (!projectId) return;
 
-        const textToPersist = id === activeNoteId ? content : note.content;
-        if (id === activeNoteId) {
-            cancelAutoSave();
-        }
+        const textToPersist = draftsRef.current[id] ?? note.content;
+        cancelNoteAutoSave(id);
 
         try {
             await notesApi.update(id, projectId, newTitle, textToPersist);
@@ -426,6 +578,12 @@ export function useNotes() {
             setNotes((prev) =>
                 prev.map((n) => (n.id === id ? { ...n, title: newTitle, content: textToPersist } : n))
             );
+            if (draftsRef.current[id] === textToPersist) {
+                const nextDrafts = { ...draftsRef.current };
+                delete nextDrafts[id];
+                draftsRef.current = nextDrafts;
+                setDrafts(nextDrafts);
+            }
         } catch (err) {
             console.error('Ошибка переименования заметки:', err);
             setError('Не удалось переименовать заметку.');
@@ -433,12 +591,15 @@ export function useNotes() {
     };
 
     const deleteFolder = async (folderName: string) => {
-        const folder = folders.find((f) => f.title === folderName);
+        const folder = foldersRef.current.find((f) => f.title === folderName);
         if (!folder) return;
 
-        if (activeNote?.folder === folderName) {
-            cancelAutoSave();
-        }
+        notesRef.current
+            .filter((n) => n.folder === folderName)
+            .forEach((n) => {
+                cancelNoteAutoSave(n.id);
+                clearPendingDraft(n.id);
+            });
 
         try {
             await projectsApi.delete(folder.id);
@@ -446,8 +607,6 @@ export function useNotes() {
             if (activeNoteId && !updatedNotes.some((n) => n.id === activeNoteId)) {
                 const nextNote = updatedNotes[0] || null;
                 setActiveNoteId(nextNote?.id ?? null);
-                setContent(nextNote?.content ?? '');
-                resetHistory();
             }
         } catch (err) {
             console.error('Ошибка удаления папки:', err);
@@ -464,14 +623,33 @@ export function useNotes() {
         activeNote,
         content,
         setContent,
-        updateContent,
-        undo,
-        redo,
-        canUndo: history.past.length > 0,
-        canRedo: history.future.length > 0,
-        saveStatus,
-        isDirty,
-        saveNow,
+        updateContent: (nextContent: string, immediate: boolean = false) => {
+            if (activeNoteId) updateNoteContent(activeNoteId, nextContent, immediate);
+        },
+        undo: () => {
+            if (activeNoteId) undoNote(activeNoteId);
+        },
+        redo: () => {
+            if (activeNoteId) redoNote(activeNoteId);
+        },
+        canUndo: canUndoNote(activeNoteId),
+        canRedo: canRedoNote(activeNoteId),
+        saveStatus: getSaveStatus(activeNoteId),
+        isDirty: isNoteDirty(activeNoteId),
+        saveNow: () => (activeNoteId ? saveNoteNow(activeNoteId) : Promise.resolve(false)),
+        // Мульти-заметочные методы для Split View
+        getNoteContent,
+        updateNoteContent,
+        undoNote,
+        redoNote,
+        canUndoNote,
+        canRedoNote,
+        getSaveStatus,
+        isNoteDirty,
+        saveNoteNow,
+        flushNoteSave,
+        flushAllDirty,
+        // Операции с заметками и папками
         selectNote,
         createNote,
         deleteNote,

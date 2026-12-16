@@ -15,6 +15,7 @@ export function useRichEditor({
                                   onChangeContent,
                               }: UseRichEditorProps): Editor | null {
     const lastMarkdownRef = useRef<string>(content);
+    const lastNoteIdRef = useRef<string | null>(activeNoteId);
     const isSyncingRef = useRef(false);
     const onChangeRef = useRef(onChangeContent);
 
@@ -51,10 +52,13 @@ export function useRichEditor({
 
     useEffect(() => {
         if (!editor) return;
-        if (content === lastMarkdownRef.current) return;
+
+        const isNoteChanged = activeNoteId !== lastNoteIdRef.current;
+        if (!isNoteChanged && content === lastMarkdownRef.current) return;
 
         isSyncingRef.current = true;
         try {
+            lastNoteIdRef.current = activeNoteId;
             lastMarkdownRef.current = content;
             editor.commands.setContent(markdownToHtml(content));
         } finally {
