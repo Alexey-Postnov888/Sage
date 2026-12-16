@@ -1,5 +1,5 @@
 import { EditorHeader } from './EditorHeader';
-import { NoteEditor } from './NoteEditor';
+import { RichNoteEditor } from './rich/RichNoteEditor';
 import { useNotes } from '../../hooks/useNotes';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { useOcr, buildAttachmentMarkdown } from '../../hooks/useOcr';
@@ -105,10 +105,10 @@ export function EditorContainer({
                 onToggleChat={onToggleChat}
                 isChatOpen={isChatOpen}
             />
-            <NoteEditor
+            <RichNoteEditor
                 content={content}
                 onChangeContent={updateContent}
-                onSave={handleSaveNote}
+                onSave={() => void handleSaveNote()}
                 onUndo={undo}
                 onRedo={redo}
                 canUndo={canUndo}
@@ -117,7 +117,7 @@ export function EditorContainer({
                 isLoading={isLoading}
                 onUploadFile={(file) => void handleUploadFile(file)}
                 isFileUploading={isOcrLoading}
-                onRecordVoice={handleEditorRecordVoice}
+                onRecordVoice={() => void handleEditorRecordVoice()}
                 isRecording={isEditorRecording}
                 isVoiceLoading={isEditorVoiceLoading}
                 isVoiceDisabled={isEditorVoiceDisabled}
