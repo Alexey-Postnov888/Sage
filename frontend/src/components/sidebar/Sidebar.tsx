@@ -1,8 +1,9 @@
-import { Plus, Folder, FolderPlus, Loader2 } from 'lucide-react';
+import { Plus, FolderPlus, Loader2 } from 'lucide-react';
 import { FolderItem } from './FolderItem';
 import { NewItemInput } from './NewItemInput';
-import { NoteItem } from './NoteItem';
+import { RootFolderSection } from './RootFolderSection';
 import { ROOT_FOLDER_NAME } from '../../api/constants';
+import { useNoteDragAndDrop } from '../../hooks/useNoteDragAndDrop';
 import type { MenuContext, Note } from '../../types';
 
 interface SidebarProps {
@@ -21,6 +22,7 @@ interface SidebarProps {
     onSaveNewNote: (title: string, folder: string) => void;
     onCancelCreateNote: () => void;
     onSelectNote: (note: Note) => void;
+    onMoveNote: (noteId: string, targetFolder: string) => void;
     onStartRenameNote: (id: string) => void;
     onCancelRenameNote: () => void;
     onRenameNote: (id: string, newTitle: string) => void;
@@ -34,6 +36,17 @@ export function Sidebar(props: SidebarProps) {
     const rootNotes = props.notes.filter((n) => n.folder === ROOT_FOLDER_NAME);
     const isCreatingRootNote = props.isCreatingNote?.folder === ROOT_FOLDER_NAME;
     const hasRootFolder = props.folders.includes(ROOT_FOLDER_NAME);
+
+    const {
+        draggedNoteId,
+        dropTargetFolder,
+        handleNoteDragStart,
+        handleNoteDragEnd,
+        getFolderDropHandlers,
+    } = useNoteDragAndDrop({
+        notes: props.notes,
+        onMoveNote: props.onMoveNote,
+    });
 
     return (
         <div className="w-60 bg-[#181818] border-r border-[#2a2a2a] flex flex-col h-full z-10">
@@ -67,39 +80,27 @@ export function Sidebar(props: SidebarProps) {
                     </div>
                 ) : (
                     <>
-                        {/* Корневая папка (root) — показывается всегда */}
                         {hasRootFolder && (
-                            <div className="mb-4">
-                                <div className="flex items-center gap-1.5 p-1.5 text-gray-500">
-                                    <Folder size={14} className="text-gray-600" />
-                                    <span className="text-xs font-medium tracking-wider">{ROOT_FOLDER_NAME}</span>
-                                </div>
-                                <div className="ml-4 mt-1 space-y-0.5">
-                                    {isCreatingRootNote && (
-                                        <NewItemInput
-                                            type="note"
-                                            onSave={(name) => props.onSaveNewNote(name, ROOT_FOLDER_NAME)}
-                                            onCancel={props.onCancelCreateNote}
-                                        />
-                                    )}
-                                    {rootNotes.map((note) => (
-                                        <NoteItem
-                                            key={note.id}
-                                            title={note.title}
-                                            isActive={note.id === props.activeNoteId}
-                                            isRenaming={note.id === props.renamingNoteId}
-                                            onClick={() => props.onSelectNote(note)}
-                                            onContextMenu={(e) => props.onContextMenu(e, { type: 'note', id: note.id, x: e.clientX, y: e.clientY })}
-                                            onStartRename={() => props.onStartRenameNote(note.id)}
-                                            onRename={(newTitle) => props.onRenameNote(note.id, newTitle)}
-                                            onCancelRename={props.onCancelRenameNote}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
+                            <RootFolderSection
+                                notes={rootNotes}
+                                activeNoteId={props.activeNoteId}
+                                isCreatingNote={isCreatingRootNote}
+                                renamingNoteId={props.renamingNoteId}
+                                draggedNoteId={draggedNoteId}
+                                isDropTarget={dropTargetFolder === ROOT_FOLDER_NAME}
+                                dropHandlers={getFolderDropHandlers(ROOT_FOLDER_NAME)}
+                                onSaveNewNote={props.onSaveNewNote}
+                                onCancelCreateNote={props.onCancelCreateNote}
+                                onSelectNote={props.onSelectNote}
+                                onStartRenameNote={props.onStartRenameNote}
+                                onCancelRenameNote={props.onCancelRenameNote}
+                                onRenameNote={props.onRenameNote}
+                                onContextMenu={props.onContextMenu}
+                                onNoteDragStart={handleNoteDragStart}
+                                onNoteDragEnd={handleNoteDragEnd}
+                            />
                         )}
 
-                        {/* Остальные папки (кроме root) */}
                         {props.isCreatingFolder && (
                             <NewItemInput
                                 type="folder"
@@ -118,6 +119,9 @@ export function Sidebar(props: SidebarProps) {
                                     activeNoteId={props.activeNoteId}
                                     isRenaming={folder === props.renamingFolderName}
                                     renamingNoteId={props.renamingNoteId}
+                                    draggedNoteId={draggedNoteId}
+                                    isDropTarget={dropTargetFolder === folder}
+                                    dropHandlers={getFolderDropHandlers(folder)}
                                     onStartRenameFolder={() => props.onStartRenameFolder(folder)}
                                     onCancelRenameFolder={props.onCancelRenameFolder}
                                     onRenameFolder={props.onRenameFolder}
@@ -129,6 +133,8 @@ export function Sidebar(props: SidebarProps) {
                                     onContextMenu={props.onContextMenu}
                                     isCreatingNoteHere={props.isCreatingNote?.folder === folder}
                                     onCancelCreateNote={props.onCancelCreateNote}
+                                    onNoteDragStart={handleNoteDragStart}
+                                    onNoteDragEnd={handleNoteDragEnd}
                                 />
                             ))}
                     </>

@@ -21,7 +21,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
     function SidebarContainer({ notesState, onChatVoiceStart, onSummarize, onOcr }, ref) {
         const {
             notes, folders, activeNoteId, isLoading, selectNote, createNote, deleteNote,
-            createFolder, renameNote, renameFolder, deleteFolder,
+            moveNote, createFolder, renameNote, renameFolder, deleteFolder,
         } = notesState;
 
         const [menuContext, setMenuContext] = useState<MenuContext | null>(null);
@@ -129,6 +129,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     onSaveNewNote={(title, folder) => { void createNote(title, folder, '', { select: true }); setIsCreatingNote(null); }}
                     onCancelCreateNote={() => setIsCreatingNote(null)}
                     onSelectNote={selectNote}
+                    onMoveNote={(noteId, targetFolder) => void moveNote(noteId, targetFolder)}
                     onStartRenameNote={handleStartRenameNote}
                     onCancelRenameNote={() => setRenamingNoteId(null)}
                     onRenameNote={renameNote}

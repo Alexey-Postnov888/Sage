@@ -153,7 +153,6 @@ export function useNotes() {
                     folder: currentProjects.find((p) => p.id === n.projectId)?.title || ROOT_FOLDER_NAME,
                 }));
 
-            // Если при перезагрузке остался несинхронизированный черновик — восстанавливаем и досылаем на сервер
             if (restoreInitial) {
                 const draft = readPendingDraft();
                 if (draft) {
@@ -357,6 +356,45 @@ export function useNotes() {
         resetHistory();
     };
 
+    const moveNote = async (id: string, targetFolderName: string): Promise<boolean> => {
+        const note = notes.find((n) => n.id === id);
+        if (!note || note.folder === targetFolderName) return false;
+
+        const targetFolder = folders.find((f) => f.title === targetFolderName);
+        const projectId = targetFolder
+            ? targetFolder.id
+            : targetFolderName === ROOT_FOLDER_NAME
+                ? rootProjectId
+                : null;
+        if (!projectId) return false;
+
+        const previousFolder = note.folder;
+        const textToPersist = id === activeNoteId ? content : note.content;
+
+        if (id === activeNoteId) {
+            cancelAutoSave();
+        }
+
+        setNotes((prev) =>
+            prev.map((n) =>
+                n.id === id ? { ...n, folder: targetFolderName, content: textToPersist } : n
+            )
+        );
+
+        try {
+            await notesApi.update(id, projectId, note.title, textToPersist);
+            clearPendingDraft(id);
+            return true;
+        } catch (err) {
+            console.error('Ошибка перемещения заметки:', err);
+            setNotes((prev) =>
+                prev.map((n) => (n.id === id ? { ...n, folder: previousFolder } : n))
+            );
+            setError('Не удалось переместить заметку.');
+            return false;
+        }
+    };
+
     const renameFolder = async (oldName: string, newName: string) => {
         const folder = folders.find((f) => f.title === oldName);
         if (!folder || !newName.trim()) return;
@@ -437,6 +475,7 @@ export function useNotes() {
         selectNote,
         createNote,
         deleteNote,
+        moveNote,
         saveContent,
         createFolder,
         renameNote,

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Folder, ChevronDown, ChevronRight } from 'lucide-react';
 import { NoteItem } from './NoteItem';
 import { NewItemInput } from './NewItemInput';
+import type { FolderDropHandlers } from '../../hooks/useNoteDragAndDrop';
 import type { MenuContext, Note } from '../../types';
 
 interface FolderItemProps {
@@ -10,6 +11,9 @@ interface FolderItemProps {
     activeNoteId: string | null;
     isRenaming: boolean;
     renamingNoteId: string | null;
+    draggedNoteId: string | null;
+    isDropTarget: boolean;
+    dropHandlers: FolderDropHandlers;
     onStartRenameFolder: () => void;
     onCancelRenameFolder: () => void;
     onRenameFolder: (oldName: string, newName: string) => void;
@@ -21,6 +25,8 @@ interface FolderItemProps {
     onContextMenu: (e: React.MouseEvent, context: MenuContext) => void;
     isCreatingNoteHere: boolean;
     onCancelCreateNote: () => void;
+    onNoteDragStart: (e: React.DragEvent, noteId: string) => void;
+    onNoteDragEnd: () => void;
 }
 
 export function FolderItem({
@@ -29,6 +35,9 @@ export function FolderItem({
                                activeNoteId,
                                isRenaming,
                                renamingNoteId,
+                               draggedNoteId,
+                               isDropTarget,
+                               dropHandlers,
                                onStartRenameFolder,
                                onCancelRenameFolder,
                                onRenameFolder,
@@ -40,6 +49,8 @@ export function FolderItem({
                                onContextMenu,
                                isCreatingNoteHere,
                                onCancelCreateNote,
+                               onNoteDragStart,
+                               onNoteDragEnd,
                            }: FolderItemProps) {
     const [isExpanded, setIsExpanded] = useState(true);
     const [editValue, setEditValue] = useState(folder);
@@ -48,6 +59,12 @@ export function FolderItem({
     useEffect(() => {
         if (isCreatingNoteHere) setIsExpanded(true);
     }, [isCreatingNoteHere]);
+
+    useEffect(() => {
+        if (!isDropTarget || isExpanded) return;
+        const timer = window.setTimeout(() => setIsExpanded(true), 450);
+        return () => window.clearTimeout(timer);
+    }, [isDropTarget, isExpanded]);
 
     useEffect(() => {
         setEditValue(folder);
@@ -76,8 +93,20 @@ export function FolderItem({
         onCancelRenameFolder();
     };
 
+    const handleDrop = (e: React.DragEvent) => {
+        setIsExpanded(true);
+        dropHandlers.onDrop(e);
+    };
+
     return (
-        <div className="mb-2">
+        <div
+            onDragOver={dropHandlers.onDragOver}
+            onDragLeave={dropHandlers.onDragLeave}
+            onDrop={handleDrop}
+            className={`mb-2 rounded-md p-0.5 transition-colors ${
+                isDropTarget ? 'bg-blue-500/10 ring-1 ring-blue-500/40' : ''
+            }`}
+        >
             <div
                 className="flex items-center gap-1.5 p-1.5 text-gray-500 hover:text-gray-300 cursor-pointer select-none rounded transition-colors"
                 onClick={() => !isRenaming && setIsExpanded(!isExpanded)}
@@ -85,7 +114,7 @@ export function FolderItem({
                 onDoubleClick={onStartRenameFolder}
             >
                 {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                <Folder size={14} className="text-gray-600 shrink-0" />
+                <Folder size={14} className={`shrink-0 ${isDropTarget ? 'text-blue-400' : 'text-gray-600'}`} />
 
                 {isRenaming ? (
                     <input
@@ -110,7 +139,9 @@ export function FolderItem({
                         className="bg-[#121212] border border-gray-600 text-gray-200 text-xs px-1 py-0.5 rounded outline-none w-full"
                     />
                 ) : (
-                    <span className="text-xs font-medium tracking-wider truncate">{folder}</span>
+                    <span className={`text-xs font-medium tracking-wider truncate ${isDropTarget ? 'text-blue-300' : ''}`}>
+                        {folder}
+                    </span>
                 )}
             </div>
 
@@ -129,11 +160,14 @@ export function FolderItem({
                             title={note.title}
                             isActive={note.id === activeNoteId}
                             isRenaming={note.id === renamingNoteId}
+                            isDragging={note.id === draggedNoteId}
                             onClick={() => onSelectNote(note)}
                             onContextMenu={(e) => onContextMenu(e, { type: 'note', id: note.id, x: e.clientX, y: e.clientY })}
                             onStartRename={() => onStartRenameNote(note.id)}
                             onRename={(newTitle) => onRenameNote(note.id, newTitle)}
                             onCancelRename={onCancelRenameNote}
+                            onDragStart={(e) => onNoteDragStart(e, note.id)}
+                            onDragEnd={onNoteDragEnd}
                         />
                     ))}
                 </div>

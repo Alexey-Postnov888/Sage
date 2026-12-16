@@ -5,22 +5,28 @@ interface NoteItemProps {
     title: string;
     isActive: boolean;
     isRenaming: boolean;
+    isDragging: boolean;
     onClick: () => void;
     onContextMenu: (e: React.MouseEvent) => void;
     onStartRename: () => void;
     onRename: (newTitle: string) => void;
     onCancelRename: () => void;
+    onDragStart: (e: React.DragEvent) => void;
+    onDragEnd: () => void;
 }
 
 export function NoteItem({
                              title,
                              isActive,
                              isRenaming,
+                             isDragging,
                              onClick,
                              onContextMenu,
                              onStartRename,
                              onRename,
                              onCancelRename,
+                             onDragStart,
+                             onDragEnd,
                          }: NoteItemProps) {
     const [editValue, setEditValue] = useState(title);
     const isSubmittedRef = useRef(false);
@@ -82,8 +88,12 @@ export function NoteItem({
 
     return (
         <div
-            className={`flex items-center gap-2 px-2 py-1.5 rounded-sm cursor-pointer text-sm transition-colors
-        ${isActive ? 'bg-[#2a2a2a] text-gray-200 font-medium' : 'text-gray-500 hover:bg-[#1e1e1e] hover:text-gray-300'}`}
+            draggable
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            className={`flex items-center gap-2 px-2 py-1.5 rounded-sm cursor-pointer select-none text-sm transition-colors
+        ${isActive ? 'bg-[#2a2a2a] text-gray-200 font-medium' : 'text-gray-500 hover:bg-[#1e1e1e] hover:text-gray-300'}
+        ${isDragging ? 'opacity-40' : ''}`}
             onClick={onClick}
             onContextMenu={onContextMenu}
             onDoubleClick={onStartRename}
