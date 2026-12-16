@@ -9,17 +9,19 @@ import ru.sage.commandservice.domain.model.PluginCommand
 import ru.sage.commandservice.domain.model.PluginCommandDispatchResult
 import ru.sage.commandservice.domain.model.PluginInstance
 import ru.sage.commandservice.domain.model.enums.PluginCommandDispatchAttemptStatus
+import java.util.UUID
 
 @Component
 class PluginCommandAttemptDispatcherImpl(
     private val pluginClient: PluginClient
 ) : PluginCommandAttemptDispatcher {
     override fun dispatch(
+        executionId: UUID,
         instance: PluginInstance,
         command: PluginCommand
     ): PluginCommandDispatchResult =
         try {
-            val httpStatus = pluginClient.sendCommand(instance, command)
+            val httpStatus = pluginClient.sendCommand(executionId, instance, command)
 
             if (httpStatus == 202) {
                 PluginCommandDispatchResult(

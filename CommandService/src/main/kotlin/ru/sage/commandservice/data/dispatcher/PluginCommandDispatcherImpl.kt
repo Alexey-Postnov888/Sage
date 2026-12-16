@@ -55,7 +55,7 @@ class PluginCommandDispatcherImpl(
         )
 
         val result = try {
-            attemptDispatcher.dispatch(instance, command)
+            attemptDispatcher.dispatch(executionId, instance, command)
         } catch (exception: Exception) {
             attemptRepository.update(
                 attempt.copy(
