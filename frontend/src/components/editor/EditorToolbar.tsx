@@ -1,7 +1,6 @@
 import { Eye, Columns, Edit3, Save } from 'lucide-react';
 import { FileUploader } from '../common/FileUploader';
 import { VoiceRecorderButton } from '../common/VoiceRecorderButton';
-import type { UploadedFileData } from '../../api/contentService';
 
 export type EditorMode = 'edit' | 'live' | 'preview';
 
@@ -10,7 +9,8 @@ interface EditorToolbarProps {
     onModeChange: (mode: EditorMode) => void;
     activeNoteId: string | null;
     onSave: () => void;
-    onFileUploaded: (fileData: UploadedFileData) => void;
+    onUploadFile: (file: File) => void;
+    isFileUploading: boolean;
     onRecordVoice: () => void;
     isRecording: boolean;
     isVoiceLoading: boolean;
@@ -22,7 +22,8 @@ export function EditorToolbar({
                                   onModeChange,
                                   activeNoteId,
                                   onSave,
-                                  onFileUploaded,
+                                  onUploadFile,
+                                  isFileUploading,
                                   onRecordVoice,
                                   isRecording,
                                   isVoiceLoading,
@@ -63,7 +64,7 @@ export function EditorToolbar({
                 )}
 
                 {activeNoteId && (
-                    <FileUploader noteId={activeNoteId} onUploadSuccess={onFileUploaded} />
+                    <FileUploader onSelectFile={onUploadFile} isLoading={isFileUploading} />
                 )}
 
                 <button

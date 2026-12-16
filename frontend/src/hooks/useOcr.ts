@@ -1,22 +1,40 @@
 import { useState } from 'react';
-import { filesApi, ocrApi } from '../api/contentService';
-import type { UploadedFileData } from '../api/contentService';
+import { OCR_SUPPORTED_EXTENSIONS } from '../api/constants';
+import { filesApi, ocrApi, type UploadedFileData } from '../api/contentService';
+
+export interface UploadAndRecognizeResult {
+    fileData: UploadedFileData | null;
+    text: string | null;
+    isOcrSupported: boolean;
+    ocrError: string | null;
+}
 
 export interface UseOcrResult {
     isOcrLoading: boolean;
-    recognizeFile: (file: File, noteId: string) => Promise<string | null>;
-    uploadAndRecognize: (file: File, noteId: string) => Promise<{ fileData: UploadedFileData; text: string | null }>;
+    uploadAndRecognize: (file: File, noteId: string) => Promise<UploadAndRecognizeResult>;
 }
 
-const OCR_SUPPORTED_EXTENSIONS = ['jpeg', 'jpg', 'png', 'pdf'];
+const formatFilename = (filename: string, extension: string): string => {
+    if (!extension) return filename;
+    const suffix = `.${extension}`;
+    return filename.toLowerCase().endsWith(suffix.toLowerCase()) ? filename : `${filename}${suffix}`;
+};
+
+export function buildAttachmentMarkdown(fileData: UploadedFileData, recognizedText: string | null): string {
+    const downloadUrl = `/api/files/download/${fileData.id}`;
+    let markdown = `📎 [Скачать файл: ${fileData.filename}](${downloadUrl})`;
+
+    if (recognizedText) {
+        markdown += `\n\n### 📝 Распознанный текст:\n${recognizedText}`;
+    }
+
+    return markdown;
+}
 
 export function useOcr(): UseOcrResult {
     const [isOcrLoading, setIsOcrLoading] = useState(false);
 
-    const uploadAndRecognize = async (file: File, noteId: string) => {
-        const extension = file.name.split('.').pop()?.toLowerCase() || '';
-        const isOcrSupported = OCR_SUPPORTED_EXTENSIONS.includes(extension);
-
+    const uploadAndRecognize = async (file: File, noteId: string): Promise<UploadAndRecognizeResult> => {
         setIsOcrLoading(true);
         try {
             await filesApi.upload(noteId, file);
@@ -28,38 +46,51 @@ export function useOcr(): UseOcrResult {
 
             const uploaded = noteFiles[0];
             if (!uploaded) {
-                return { fileData: null as unknown as UploadedFileData, text: null };
+                return {
+                    fileData: null,
+                    text: null,
+                    isOcrSupported: false,
+                    ocrError: null,
+                };
             }
+
+            const normalizedExt = (uploaded.extension || file.name.split('.').pop() || '').toLowerCase();
+            const isOcrSupported = (OCR_SUPPORTED_EXTENSIONS as readonly string[]).includes(normalizedExt);
 
             const fileData: UploadedFileData = {
                 id: uploaded.id,
-                filename: `${uploaded.filename}.${uploaded.extension}`,
+                filename: formatFilename(uploaded.filename, uploaded.extension),
                 bucket: uploaded.bucket,
                 key: uploaded.key,
                 extension: uploaded.extension,
             };
 
             let recognizedText: string | null = null;
+            let ocrError: string | null = null;
 
             if (isOcrSupported) {
-                recognizedText = await ocrApi.recognize({
-                    noteId,
-                    fileId: uploaded.id,
-                    bucketName: uploaded.bucket,
-                    objectKey: uploaded.key,
-                });
+                try {
+                    recognizedText = await ocrApi.recognize({
+                        noteId,
+                        fileId: uploaded.id,
+                        bucketName: uploaded.bucket,
+                        objectKey: uploaded.key,
+                    });
+                } catch (error: unknown) {
+                    ocrError = error instanceof Error ? error.message : 'Ошибка при распознавании текста.';
+                }
             }
 
-            return { fileData, text: recognizedText };
+            return {
+                fileData,
+                text: recognizedText,
+                isOcrSupported,
+                ocrError,
+            };
         } finally {
             setIsOcrLoading(false);
         }
     };
 
-    const recognizeFile = async (file: File, noteId: string): Promise<string | null> => {
-        const { text } = await uploadAndRecognize(file, noteId);
-        return text;
-    };
-
-    return { isOcrLoading, recognizeFile, uploadAndRecognize };
+    return { isOcrLoading, uploadAndRecognize };
 }

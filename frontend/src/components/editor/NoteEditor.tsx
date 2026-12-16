@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import MDEditor from '@uiw/react-md-editor';
 import { EditorToolbar, type EditorMode } from './EditorToolbar';
-import type { UploadedFileData } from '../../api/contentService';
 
 interface NoteEditorProps {
     content: string;
     onChangeContent: (val: string) => void;
     onSave: () => void;
     activeNoteId: string | null;
-    onFileUploaded: (fileData: UploadedFileData) => void;
+    onUploadFile: (file: File) => void;
+    isFileUploading: boolean;
     onRecordVoice: () => void;
     isRecording: boolean;
     isVoiceLoading: boolean;
@@ -20,7 +20,8 @@ export function NoteEditor({
                                onChangeContent,
                                onSave,
                                activeNoteId,
-                               onFileUploaded,
+                               onUploadFile,
+                               isFileUploading,
                                onRecordVoice,
                                isRecording,
                                isVoiceLoading,
@@ -35,7 +36,8 @@ export function NoteEditor({
                 onModeChange={setMode}
                 activeNoteId={activeNoteId}
                 onSave={onSave}
-                onFileUploaded={onFileUploaded}
+                onUploadFile={onUploadFile}
+                isFileUploading={isFileUploading}
                 onRecordVoice={onRecordVoice}
                 isRecording={isRecording}
                 isVoiceLoading={isVoiceLoading}

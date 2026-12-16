@@ -2,7 +2,7 @@ import { EditorHeader } from './EditorHeader';
 import { NoteEditor } from './NoteEditor';
 import { useNotes } from '../../hooks/useNotes';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
-import { ocrApi, type UploadedFileData } from '../../api/contentService';
+import { useOcr, buildAttachmentMarkdown } from '../../hooks/useOcr';
 
 interface EditorContainerProps {
     notesState: ReturnType<typeof useNotes>;
@@ -20,6 +20,7 @@ export function EditorContainer({
                                     addMessage,
                                 }: EditorContainerProps) {
     const { activeNoteId, activeNote, content, setContent, saveContent, renameNote } = notesState;
+    const { isOcrLoading, uploadAndRecognize } = useOcr();
 
     const isEditorRecording = voice.isRecording && voice.activeTarget === 'editor';
     const isEditorVoiceLoading = voice.isRecognizing && voice.activeTarget === 'editor';
@@ -55,44 +56,38 @@ export function EditorContainer({
         }
     };
 
-    const handleFileUploaded = async (fileData: UploadedFileData) => {
+    const handleUploadFile = async (file: File) => {
         if (!activeNoteId || !activeNote) return;
 
-        const downloadUrl = `/api/files/download/${fileData.id}`;
-        const markdownLink = `\n\n📎 [Скачать файл: ${fileData.filename}](${downloadUrl})`;
+        addMessage('assistant', `Загружаю файл "${file.name}"...`);
 
-        let finalContent = content + markdownLink;
-        setContent(finalContent);
+        try {
+            const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, activeNoteId);
 
-        const ocrExtensions = ['.jpeg', '.jpg', '.png', '.pdf'];
-        const ext = `.${fileData.extension.toLowerCase()}`;
-
-        if (ocrExtensions.includes(ext)) {
-            addMessage('assistant', `Файл "${fileData.filename}" прикреплен. Запускаю распознавание...`);
-            try {
-                const recognizedText = await ocrApi.recognize({
-                    noteId: activeNoteId,
-                    fileId: fileData.id,
-                    bucketName: fileData.bucket,
-                    objectKey: fileData.key,
-                });
-
-                if (recognizedText) {
-                    finalContent += `\n\n### 📝 Распознанный текст:\n${recognizedText}`;
-                    setContent(finalContent);
-                    addMessage('assistant', 'Текст успешно распознан и добавлен!');
-                } else {
-                    addMessage('assistant', 'Текст не найден.');
-                }
-            } catch {
-                addMessage('assistant', 'Ошибка при распознавании.');
+            if (!fileData) {
+                addMessage('assistant', 'Ошибка: не удалось получить данные загруженного файла.');
+                return;
             }
-        } else {
-            addMessage('assistant', `Файл "${fileData.filename}" прикреплен.`);
-        }
 
-        await saveContent(activeNoteId, finalContent, activeNote.title);
-        addMessage('assistant', 'Изменения сохранены.');
+            const attachmentMarkdown = buildAttachmentMarkdown(fileData, text);
+            const finalContent = content ? `${content}\n\n${attachmentMarkdown}` : attachmentMarkdown;
+
+            setContent(finalContent);
+            await saveContent(activeNoteId, finalContent, activeNote.title);
+
+            if (ocrError) {
+                addMessage('assistant', `Файл "${fileData.filename}" прикреплен и сохранен, но OCR завершился с ошибкой: ${ocrError}`);
+            } else if (isOcrSupported && text) {
+                addMessage('assistant', `Файл "${fileData.filename}" прикреплен, текст распознан и сохранен.`);
+            } else if (isOcrSupported) {
+                addMessage('assistant', `Файл "${fileData.filename}" прикреплен и сохранен, но текст на нем не найден.`);
+            } else {
+                addMessage('assistant', `Файл "${fileData.filename}" прикреплен и сохранен.`);
+            }
+        } catch (e: unknown) {
+            const message = e instanceof Error ? e.message : 'Не удалось загрузить файл.';
+            addMessage('assistant', `Ошибка: ${message}`);
+        }
     };
 
     return (
@@ -108,7 +103,8 @@ export function EditorContainer({
                 onChangeContent={setContent}
                 onSave={handleSaveNote}
                 activeNoteId={activeNoteId}
-                onFileUploaded={handleFileUploaded}
+                onUploadFile={(file) => void handleUploadFile(file)}
+                isFileUploading={isOcrLoading}
                 onRecordVoice={handleEditorRecordVoice}
                 isRecording={isEditorRecording}
                 isVoiceLoading={isEditorVoiceLoading}

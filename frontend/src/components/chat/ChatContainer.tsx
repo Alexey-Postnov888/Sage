@@ -4,8 +4,8 @@ import { useChat } from '../../hooks/useChat';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { useAssistant } from '../../hooks/useAssistant';
 import { useNotes } from '../../hooks/useNotes';
+import { useOcr, buildAttachmentMarkdown } from '../../hooks/useOcr';
 import { ROOT_FOLDER_NAME } from '../../api/constants';
-import { filesApi, notesApi, projectsApi, ocrApi, type UploadedFileData } from '../../api/contentService';
 
 interface ChatContainerProps {
     isOpen: boolean;
@@ -26,9 +26,10 @@ export function ChatContainer({
                                   voiceFolder,
                                   onResetVoiceFolder,
                               }: ChatContainerProps) {
-    const { notes, fetchData, setActiveNoteId, setContent } = notesState;
+    const { notes, createNote, saveContent, setContent } = notesState;
     const { summarizeText, isSummarizing } = useAssistant();
-    const [isOcrLoading, setIsOcrLoading] = useState(false);
+    const { isOcrLoading, uploadAndRecognize } = useOcr();
+    const [isCreatingOcrNote, setIsCreatingOcrNote] = useState(false);
 
     const isChatRecording = voice.isRecording && voice.activeTarget === 'chat';
     const isChatVoiceLoading = voice.isRecognizing && voice.activeTarget === 'chat';
@@ -76,17 +77,10 @@ export function ChatContainer({
 
     const handleOcrFromChat = async (file: File) => {
         chat.addMessage('user', `Распознать файл: ${file.name}`);
-        chat.addMessage('assistant', 'Создаю новую заметку для файла...');
-        setIsOcrLoading(true);
+        chat.addMessage('assistant', 'Создаю новую заметку и обрабатываю файл...');
+        setIsCreatingOcrNote(true);
 
         try {
-            const allProjects = await projectsApi.getAll();
-            const rootProject = allProjects.find((p) => p.title === ROOT_FOLDER_NAME);
-            if (!rootProject) {
-                chat.addMessage('assistant', 'Ошибка: Папка root не найдена');
-                return;
-            }
-
             const baseTitle = 'Новая заметка';
             let finalTitle = baseTitle;
             let counter = 1;
@@ -95,66 +89,36 @@ export function ChatContainer({
                 counter++;
             }
 
-            await notesApi.create(rootProject.id, finalTitle, '');
-            await fetchData();
-            await new Promise((resolve) => setTimeout(resolve, 500));
-
-            const allNotes = await notesApi.getAll();
-            const newNote = allNotes.find((n) => n.title === finalTitle);
+            const newNote = await createNote(finalTitle, ROOT_FOLDER_NAME, '', { select: true });
             if (!newNote) {
-                chat.addMessage('assistant', 'Ошибка: Не удалось найти созданную заметку');
+                chat.addMessage('assistant', 'Ошибка: не удалось создать заметку.');
                 return;
             }
 
-            setActiveNoteId(newNote.id);
-            setContent('');
-            chat.addMessage('assistant', `Заметка "${finalTitle}" создана. Загружаю файл...`);
-
-            await filesApi.upload(newNote.id, file);
-            const allFiles = await filesApi.getAllFilesInfo();
-            const noteFiles = allFiles.filter((f) => f.noteId === newNote.id);
-            noteFiles.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-            const uploadedFile = noteFiles[0];
-
-            if (!uploadedFile) {
-                chat.addMessage('assistant', 'Ошибка: Файл не найден на сервере');
+            const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, newNote.id);
+            if (!fileData) {
+                chat.addMessage('assistant', 'Ошибка: файл не найден на сервере.');
                 return;
             }
 
-            const fileData: UploadedFileData = {
-                id: uploadedFile.id,
-                filename: `${uploadedFile.filename}.${uploadedFile.extension}`,
-                bucket: uploadedFile.bucket,
-                key: uploadedFile.key,
-                extension: uploadedFile.extension,
-            };
-
-            const downloadUrl = `/api/files/download/${fileData.id}`;
-            let finalContent = `\n\n📎 [Скачать файл: ${fileData.filename}](${downloadUrl})`;
-
-            const ocrExtensions = ['.jpeg', '.jpg', '.png', '.pdf'];
-            const ext = `.${fileData.extension.toLowerCase()}`;
-
-            if (ocrExtensions.includes(ext)) {
-                const recognizedText = await ocrApi.recognize({
-                    noteId: newNote.id,
-                    fileId: fileData.id,
-                    bucketName: fileData.bucket,
-                    objectKey: fileData.key,
-                });
-                if (recognizedText) {
-                    finalContent += `\n\n### 📝 Распознанный текст:\n${recognizedText}`;
-                }
-            }
-
-            await notesState.saveContent(newNote.id, finalContent, finalTitle);
+            const finalContent = buildAttachmentMarkdown(fileData, text);
+            await saveContent(newNote.id, finalContent, finalTitle);
             setContent(finalContent);
-            chat.addMessage('assistant', 'Текст успешно распознан и сохранен в заметке!');
+
+            if (ocrError) {
+                chat.addMessage('assistant', `Заметка "${finalTitle}" создана, но OCR завершился с ошибкой: ${ocrError}`);
+            } else if (isOcrSupported && text) {
+                chat.addMessage('assistant', `Текст распознан и сохранен в заметке "${finalTitle}"!`);
+            } else if (isOcrSupported) {
+                chat.addMessage('assistant', `Заметка "${finalTitle}" создана, но текст на файле не найден.`);
+            } else {
+                chat.addMessage('assistant', `Файл прикреплен в заметке "${finalTitle}".`);
+            }
         } catch (e: unknown) {
             const message = e instanceof Error ? e.message : 'Неизвестная ошибка';
             chat.addMessage('assistant', `Ошибка: ${message}`);
         } finally {
-            setIsOcrLoading(false);
+            setIsCreatingOcrNote(false);
         }
     };
 
@@ -166,12 +130,12 @@ export function ChatContainer({
             onSendMessage={(text) => void chat.sendMessage(text, ROOT_FOLDER_NAME)}
             onSummarize={handleSummarizeAction}
             onRecordVoice={handleChatRecordVoice}
-            onOcrFile={handleOcrFromChat}
+            onOcrFile={(file) => void handleOcrFromChat(file)}
             isRecording={isChatRecording}
             isVoiceLoading={isChatVoiceLoading}
             isVoiceDisabled={isChatVoiceDisabled}
             isSummarizing={isSummarizing}
-            isOcrLoading={isOcrLoading}
+            isOcrLoading={isCreatingOcrNote || isOcrLoading}
         />
     );
 }
