@@ -1,21 +1,26 @@
 import { useRef, useState } from 'react';
 
+export type VoiceTarget = 'chat' | 'editor';
+
 export interface UseVoiceRecorderResult {
     isRecording: boolean;
     isRecognizing: boolean;
-    startRecording: () => Promise<void>;
+    activeTarget: VoiceTarget | null;
+    startRecording: (target: VoiceTarget) => Promise<void>;
     stopAndRecognize: () => Promise<string>;
-    toggleRecording: () => Promise<string>;
 }
 
 export function useVoiceRecorder(): UseVoiceRecorderResult {
     const [isRecording, setIsRecording] = useState(false);
     const [isRecognizing, setIsRecognizing] = useState(false);
+    const [activeTarget, setActiveTarget] = useState<VoiceTarget | null>(null);
 
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<BlobPart[]>([]);
 
-    const startRecording = async (): Promise<void> => {
+    const startRecording = async (target: VoiceTarget): Promise<void> => {
+        if (isRecording || isRecognizing) return;
+
         try {
             audioChunksRef.current = [];
 
@@ -30,9 +35,11 @@ export function useVoiceRecorder(): UseVoiceRecorderResult {
             };
 
             mediaRecorder.start();
+            setActiveTarget(target);
             setIsRecording(true);
-        } catch (error) {
+        } catch {
             setIsRecording(false);
+            setActiveTarget(null);
             throw new Error('Нет доступа к микрофону.');
         }
     };
@@ -42,6 +49,8 @@ export function useVoiceRecorder(): UseVoiceRecorderResult {
             const recorder = mediaRecorderRef.current;
 
             if (!recorder || recorder.state !== 'recording') {
+                setIsRecording(false);
+                setActiveTarget(null);
                 resolve('');
                 return;
             }
@@ -56,6 +65,7 @@ export function useVoiceRecorder(): UseVoiceRecorderResult {
                 setIsRecording(false);
 
                 if (audioBlob.size < 1000) {
+                    setActiveTarget(null);
                     resolve('');
                     return;
                 }
@@ -90,6 +100,7 @@ export function useVoiceRecorder(): UseVoiceRecorderResult {
                     reject(error);
                 } finally {
                     setIsRecognizing(false);
+                    setActiveTarget(null);
                 }
             };
 
@@ -97,20 +108,11 @@ export function useVoiceRecorder(): UseVoiceRecorderResult {
         });
     };
 
-    const toggleRecording = async (): Promise<string> => {
-        if (isRecording) {
-            return stopAndRecognize();
-        }
-
-        await startRecording();
-        return '';
-    };
-
     return {
         isRecording,
         isRecognizing,
+        activeTarget,
         startRecording,
         stopAndRecognize,
-        toggleRecording,
     };
 }

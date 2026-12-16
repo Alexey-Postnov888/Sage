@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { EditorHeader } from './EditorHeader';
 import { NoteEditor } from './NoteEditor';
 import { useNotes } from '../../hooks/useNotes';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
-import { useOcr } from '../../hooks/useOcr';
 import { ocrApi, type UploadedFileData } from '../../api/contentService';
 
 interface EditorContainerProps {
@@ -19,10 +17,13 @@ export function EditorContainer({
                                     isChatOpen,
                                     onToggleChat,
                                     voice,
-                                    addMessage
+                                    addMessage,
                                 }: EditorContainerProps) {
     const { activeNoteId, activeNote, content, setContent, saveContent, renameNote } = notesState;
-    const { isOcrLoading } = useOcr();
+
+    const isEditorRecording = voice.isRecording && voice.activeTarget === 'editor';
+    const isEditorVoiceLoading = voice.isRecognizing && voice.activeTarget === 'editor';
+    const isEditorVoiceDisabled = voice.activeTarget !== null && voice.activeTarget !== 'editor';
 
     const handleSaveNote = async () => {
         if (activeNoteId && activeNote) {
@@ -32,21 +33,25 @@ export function EditorContainer({
     };
 
     const handleEditorRecordVoice = async () => {
-        if (!activeNoteId || !activeNote) return;
+        if (!activeNoteId || !activeNote || isEditorVoiceDisabled) return;
+
         try {
-            if (!voice.isRecording) {
-                await voice.toggleRecording();
+            if (!isEditorRecording) {
+                await voice.startRecording('editor');
             } else {
                 const text = await voice.stopAndRecognize();
-                if (text) {
-                    const newContent = content ? `${content}\n\n${text}` : text;
+                if (text.trim()) {
+                    const newContent = content ? `${content}\n\n${text.trim()}` : text.trim();
                     setContent(newContent);
                     await saveContent(activeNoteId, newContent, activeNote.title);
                     addMessage('assistant', 'Текст добавлен в заметку.');
+                } else {
+                    addMessage('assistant', 'Речь не распознана или запись слишком короткая.');
                 }
             }
-        } catch (e) {
-            addMessage('assistant', 'Ошибка записи голоса.');
+        } catch (e: unknown) {
+            const message = e instanceof Error ? e.message : 'Ошибка записи голоса.';
+            addMessage('assistant', message);
         }
     };
 
@@ -69,7 +74,7 @@ export function EditorContainer({
                     noteId: activeNoteId,
                     fileId: fileData.id,
                     bucketName: fileData.bucket,
-                    objectKey: fileData.key
+                    objectKey: fileData.key,
                 });
 
                 if (recognizedText) {
@@ -79,7 +84,7 @@ export function EditorContainer({
                 } else {
                     addMessage('assistant', 'Текст не найден.');
                 }
-            } catch (error) {
+            } catch {
                 addMessage('assistant', 'Ошибка при распознавании.');
             }
         } else {
@@ -105,7 +110,9 @@ export function EditorContainer({
                 activeNoteId={activeNoteId}
                 onFileUploaded={handleFileUploaded}
                 onRecordVoice={handleEditorRecordVoice}
-                isRecording={voice.isRecording}
+                isRecording={isEditorRecording}
+                isVoiceLoading={isEditorVoiceLoading}
+                isVoiceDisabled={isEditorVoiceDisabled}
             />
         </div>
     );

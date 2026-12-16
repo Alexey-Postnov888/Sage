@@ -12,6 +12,8 @@ interface ChatPanelProps {
     onRecordVoice: () => void;
     onOcrFile: (file: File) => void;
     isRecording: boolean;
+    isVoiceLoading: boolean;
+    isVoiceDisabled: boolean;
     isSummarizing: boolean;
     isOcrLoading: boolean;
 }
@@ -25,6 +27,8 @@ export function ChatPanel({
                               onRecordVoice,
                               onOcrFile,
                               isRecording,
+                              isVoiceLoading,
+                              isVoiceDisabled,
                               isSummarizing,
                               isOcrLoading,
                           }: ChatPanelProps) {
@@ -52,6 +56,8 @@ export function ChatPanel({
                 onOcrFile={onOcrFile}
                 onRecordVoice={onRecordVoice}
                 isRecording={isRecording}
+                isVoiceLoading={isVoiceLoading}
+                isVoiceDisabled={isVoiceDisabled}
                 isSummarizing={isSummarizing}
                 isOcrLoading={isOcrLoading}
             />

@@ -11,7 +11,7 @@ export function useNotes() {
     const [isLoading, setIsLoading] = useState(true);
     const [rootProjectId, setRootProjectId] = useState<string | null>(null);
 
-    const fetchData = async (selectFirst: boolean = false) => {
+    const fetchData = async (selectFirst: boolean = false): Promise<Note[]> => {
         try {
             const [backendNotes, backendProjects] = await Promise.all([
                 notesApi.getAll(),
@@ -53,8 +53,11 @@ export function useNotes() {
                 setActiveNoteId(mappedNotes[0].id);
                 setContent(mappedNotes[0].content);
             }
+
+            return mappedNotes;
         } catch (error) {
             console.error('Ошибка загрузки данных:', error);
+            return [];
         }
     };
 
@@ -64,17 +67,36 @@ export function useNotes() {
 
     const activeNote = notes.find((n) => n.id === activeNoteId) || null;
 
-    const createNote = async (title: string, folderName: string = ROOT_FOLDER_NAME, initialText: string = '') => {
-        if (!title.trim()) return;
+    const createNote = async (
+        title: string,
+        folderName: string = ROOT_FOLDER_NAME,
+        initialText: string = '',
+        options?: { select?: boolean }
+    ): Promise<Note | null> => {
+        if (!title.trim()) return null;
         const targetFolder = folders.find((f) => f.title === folderName);
         const projectId = targetFolder ? targetFolder.id : rootProjectId;
-        if (!projectId) return;
+        if (!projectId) return null;
+
+        const existingIds = new Set(notes.map((n) => n.id));
 
         try {
             await notesApi.create(projectId, title, initialText);
-            await fetchData();
+            const updatedNotes = await fetchData();
+            const createdNote =
+                updatedNotes.find((n) => !existingIds.has(n.id)) ||
+                updatedNotes.find((n) => n.title === title && n.folder === folderName) ||
+                null;
+
+            if (createdNote && options?.select) {
+                setActiveNoteId(createdNote.id);
+                setContent(createdNote.content);
+            }
+
+            return createdNote;
         } catch (e) {
             console.error('Ошибка создания заметки:', e);
+            return null;
         }
     };
 

@@ -11,6 +11,8 @@ interface NoteEditorProps {
     onFileUploaded: (fileData: UploadedFileData) => void;
     onRecordVoice: () => void;
     isRecording: boolean;
+    isVoiceLoading: boolean;
+    isVoiceDisabled: boolean;
 }
 
 export function NoteEditor({
@@ -21,6 +23,8 @@ export function NoteEditor({
                                onFileUploaded,
                                onRecordVoice,
                                isRecording,
+                               isVoiceLoading,
+                               isVoiceDisabled,
                            }: NoteEditorProps) {
     const [mode, setMode] = useState<EditorMode>('live');
 
@@ -34,6 +38,8 @@ export function NoteEditor({
                 onFileUploaded={onFileUploaded}
                 onRecordVoice={onRecordVoice}
                 isRecording={isRecording}
+                isVoiceLoading={isVoiceLoading}
+                isVoiceDisabled={isVoiceDisabled}
             />
 
             <div className={`flex-1 overflow-hidden custom-md-editor ${mode === 'preview' ? 'full-preview' : ''}`}>

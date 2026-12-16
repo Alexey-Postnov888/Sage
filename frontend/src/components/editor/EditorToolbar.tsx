@@ -13,6 +13,8 @@ interface EditorToolbarProps {
     onFileUploaded: (fileData: UploadedFileData) => void;
     onRecordVoice: () => void;
     isRecording: boolean;
+    isVoiceLoading: boolean;
+    isVoiceDisabled: boolean;
 }
 
 export function EditorToolbar({
@@ -23,6 +25,8 @@ export function EditorToolbar({
                                   onFileUploaded,
                                   onRecordVoice,
                                   isRecording,
+                                  isVoiceLoading,
+                                  isVoiceDisabled,
                               }: EditorToolbarProps) {
     return (
         <div className="flex justify-between items-center mb-2">
@@ -51,7 +55,10 @@ export function EditorToolbar({
                 {activeNoteId && (
                     <VoiceRecorderButton
                         isRecording={isRecording}
+                        isLoading={isVoiceLoading}
+                        disabled={isVoiceDisabled}
                         onClick={onRecordVoice}
+                        title="Надиктовать текст в текущую заметку"
                     />
                 )}
 

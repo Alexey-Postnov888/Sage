@@ -8,6 +8,8 @@ interface ChatInputBarProps {
     onOcrFile: (file: File) => void;
     onRecordVoice: () => void;
     isRecording: boolean;
+    isVoiceLoading: boolean;
+    isVoiceDisabled: boolean;
     isSummarizing: boolean;
     isOcrLoading: boolean;
 }
@@ -18,6 +20,8 @@ export function ChatInputBar({
                                  onOcrFile,
                                  onRecordVoice,
                                  isRecording,
+                                 isVoiceLoading,
+                                 isVoiceDisabled,
                                  isSummarizing,
                                  isOcrLoading,
                              }: ChatInputBarProps) {
@@ -77,7 +81,10 @@ export function ChatInputBar({
 
                     <VoiceRecorderButton
                         isRecording={isRecording}
+                        isLoading={isVoiceLoading}
+                        disabled={isVoiceDisabled}
                         onClick={onRecordVoice}
+                        title="Создать голосовую заметку"
                     />
 
                     <button onClick={handleSend} className="text-gray-500 hover:text-blue-400 p-1" title="Отправить">

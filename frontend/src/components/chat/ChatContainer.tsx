@@ -4,6 +4,7 @@ import { useChat } from '../../hooks/useChat';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { useAssistant } from '../../hooks/useAssistant';
 import { useNotes } from '../../hooks/useNotes';
+import { ROOT_FOLDER_NAME } from '../../api/constants';
 import { filesApi, notesApi, projectsApi, ocrApi, type UploadedFileData } from '../../api/contentService';
 
 interface ChatContainerProps {
@@ -12,40 +13,64 @@ interface ChatContainerProps {
     notesState: ReturnType<typeof useNotes>;
     voice: ReturnType<typeof useVoiceRecorder>;
     chat: ReturnType<typeof useChat>;
+    voiceFolder: string;
+    onResetVoiceFolder: () => void;
 }
 
-export function ChatContainer({ isOpen, onClose, notesState, voice, chat }: ChatContainerProps) {
+export function ChatContainer({
+                                  isOpen,
+                                  onClose,
+                                  notesState,
+                                  voice,
+                                  chat,
+                                  voiceFolder,
+                                  onResetVoiceFolder,
+                              }: ChatContainerProps) {
     const { notes, fetchData, setActiveNoteId, setContent } = notesState;
     const { summarizeText, isSummarizing } = useAssistant();
     const [isOcrLoading, setIsOcrLoading] = useState(false);
+
+    const isChatRecording = voice.isRecording && voice.activeTarget === 'chat';
+    const isChatVoiceLoading = voice.isRecognizing && voice.activeTarget === 'chat';
+    const isChatVoiceDisabled = voice.activeTarget !== null && voice.activeTarget !== 'chat';
 
     const handleSummarizeAction = async () => {
         if (!notesState.content || notesState.content.trim().length < 10) {
             chat.addMessage('assistant', 'Текст слишком короткий для суммаризации.');
             return;
         }
-        // Исправил опечатку в слове
         chat.addMessage('user', 'Суммировать текущую заметку');
         try {
             const result = await summarizeText(notesState.content);
             chat.addMessage('assistant', `Краткое содержание:\n\n${result}`);
-        } catch (e: any) {
-            chat.addMessage('assistant', `Ошибка: ${e.message}`);
+        } catch (e: unknown) {
+            const message = e instanceof Error ? e.message : 'Неизвестная ошибка';
+            chat.addMessage('assistant', `Ошибка: ${message}`);
         }
     };
 
     const handleChatRecordVoice = async () => {
+        if (isChatVoiceDisabled) return;
+
         try {
-            if (!voice.isRecording) {
-                await voice.toggleRecording();
+            if (!isChatRecording) {
+                onResetVoiceFolder();
+                await voice.startRecording('chat');
             } else {
                 const text = await voice.stopAndRecognize();
-                if (text) {
-                    chat.sendMessage(text, 'root');
+                const targetFolder = voiceFolder;
+                onResetVoiceFolder();
+
+                if (text.trim()) {
+                    await chat.sendMessage(text.trim(), targetFolder);
+                } else {
+                    chat.addMessage('assistant', 'Речь не распознана или запись слишком короткая.');
                 }
             }
-        } catch (e) {
-            chat.addMessage('assistant', 'Ошибка записи голоса.');
+        } catch (e: unknown) {
+            onResetVoiceFolder();
+            const message = e instanceof Error ? e.message : 'Ошибка записи голоса.';
+            chat.addMessage('assistant', message);
         }
     };
 
@@ -56,26 +81,26 @@ export function ChatContainer({ isOpen, onClose, notesState, voice, chat }: Chat
 
         try {
             const allProjects = await projectsApi.getAll();
-            const rootProject = allProjects.find(p => p.title === 'root');
+            const rootProject = allProjects.find((p) => p.title === ROOT_FOLDER_NAME);
             if (!rootProject) {
                 chat.addMessage('assistant', 'Ошибка: Папка root не найдена');
                 return;
             }
 
-            let baseTitle = 'Новая заметка';
+            const baseTitle = 'Новая заметка';
             let finalTitle = baseTitle;
             let counter = 1;
-            while (notes.some(n => n.title === finalTitle)) {
+            while (notes.some((n) => n.title === finalTitle)) {
                 finalTitle = `${baseTitle} (${counter})`;
                 counter++;
             }
 
             await notesApi.create(rootProject.id, finalTitle, '');
             await fetchData();
-            await new Promise(resolve => setTimeout(resolve, 500));
+            await new Promise((resolve) => setTimeout(resolve, 500));
 
             const allNotes = await notesApi.getAll();
-            const newNote = allNotes.find(n => n.title === finalTitle);
+            const newNote = allNotes.find((n) => n.title === finalTitle);
             if (!newNote) {
                 chat.addMessage('assistant', 'Ошибка: Не удалось найти созданную заметку');
                 return;
@@ -87,7 +112,7 @@ export function ChatContainer({ isOpen, onClose, notesState, voice, chat }: Chat
 
             await filesApi.upload(newNote.id, file);
             const allFiles = await filesApi.getAllFilesInfo();
-            const noteFiles = allFiles.filter(f => f.noteId === newNote.id);
+            const noteFiles = allFiles.filter((f) => f.noteId === newNote.id);
             noteFiles.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
             const uploadedFile = noteFiles[0];
 
@@ -101,11 +126,10 @@ export function ChatContainer({ isOpen, onClose, notesState, voice, chat }: Chat
                 filename: `${uploadedFile.filename}.${uploadedFile.extension}`,
                 bucket: uploadedFile.bucket,
                 key: uploadedFile.key,
-                extension: uploadedFile.extension
+                extension: uploadedFile.extension,
             };
 
             const downloadUrl = `/api/files/download/${fileData.id}`;
-            // Убрал лишнее объявление markdownLink, сразу добавил в finalContent
             let finalContent = `\n\n📎 [Скачать файл: ${fileData.filename}](${downloadUrl})`;
 
             const ocrExtensions = ['.jpeg', '.jpg', '.png', '.pdf'];
@@ -116,7 +140,7 @@ export function ChatContainer({ isOpen, onClose, notesState, voice, chat }: Chat
                     noteId: newNote.id,
                     fileId: fileData.id,
                     bucketName: fileData.bucket,
-                    objectKey: fileData.key
+                    objectKey: fileData.key,
                 });
                 if (recognizedText) {
                     finalContent += `\n\n### 📝 Распознанный текст:\n${recognizedText}`;
@@ -126,9 +150,9 @@ export function ChatContainer({ isOpen, onClose, notesState, voice, chat }: Chat
             await notesState.saveContent(newNote.id, finalContent, finalTitle);
             setContent(finalContent);
             chat.addMessage('assistant', 'Текст успешно распознан и сохранен в заметке!');
-
-        } catch (e: any) {
-            chat.addMessage('assistant', `Ошибка: ${e.message}`);
+        } catch (e: unknown) {
+            const message = e instanceof Error ? e.message : 'Неизвестная ошибка';
+            chat.addMessage('assistant', `Ошибка: ${message}`);
         } finally {
             setIsOcrLoading(false);
         }
@@ -139,11 +163,13 @@ export function ChatContainer({ isOpen, onClose, notesState, voice, chat }: Chat
             isOpen={isOpen}
             onClose={onClose}
             messages={chat.messages}
-            onSendMessage={(text) => chat.sendMessage(text, 'root')}
+            onSendMessage={(text) => void chat.sendMessage(text, ROOT_FOLDER_NAME)}
             onSummarize={handleSummarizeAction}
             onRecordVoice={handleChatRecordVoice}
             onOcrFile={handleOcrFromChat}
-            isRecording={voice.isRecording}
+            isRecording={isChatRecording}
+            isVoiceLoading={isChatVoiceLoading}
+            isVoiceDisabled={isChatVoiceDisabled}
             isSummarizing={isSummarizing}
             isOcrLoading={isOcrLoading}
         />
