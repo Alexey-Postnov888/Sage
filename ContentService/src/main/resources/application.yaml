@@ -33,7 +33,7 @@ spring:
       path-style-access: true
 sage:
   plugin-registry:
-    url: http://host.docker.internal:8091
+    url: ${REGISTRY_SERVICE_HOST}
     manifest:
       spec:
         endpoint: /api/v1/commands
