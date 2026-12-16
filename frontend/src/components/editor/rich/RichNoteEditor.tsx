@@ -1,6 +1,7 @@
 import { useRichEditor } from '../../../hooks/useRichEditor';
 import { useEditorWidth } from '../../../hooks/useEditorWidth';
 import { useFileDrop } from '../../../hooks/useFileDrop';
+import type { SaveStatus } from '../../../hooks/useAutoSave';
 import { FileDropOverlay } from '../../common/FileDropOverlay';
 import { EditorStateView } from './EditorStateView';
 import { RichEditorToolbar } from './RichEditorToolbar';
@@ -9,6 +10,7 @@ import { RichEditorSurface } from './RichEditorSurface';
 interface RichNoteEditorProps {
     content: string;
     onChangeContent: (val: string) => void;
+    saveStatus: SaveStatus;
     onSave: () => void;
     onUndo: () => void;
     onRedo: () => void;
@@ -27,6 +29,7 @@ interface RichNoteEditorProps {
 export function RichNoteEditor({
                                    content,
                                    onChangeContent,
+                                   saveStatus,
                                    onSave,
                                    onUndo,
                                    onRedo,
@@ -81,6 +84,7 @@ export function RichNoteEditor({
                 activeNoteId={activeNoteId}
                 isFullWidth={isFullWidth}
                 onToggleFullWidth={toggleFullWidth}
+                saveStatus={saveStatus}
                 onSave={onSave}
                 onUndo={onUndo}
                 onRedo={onRedo}

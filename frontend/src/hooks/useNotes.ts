@@ -1,7 +1,61 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import type { Note } from '../types';
 import { DEFAULT_WORKSPACE_ID, ROOT_FOLDER_NAME } from '../api/constants';
 import { notesApi, projectsApi, type BackendProject } from '../api/contentService';
+import { useAutoSave } from './useAutoSave';
+
+const ACTIVE_NOTE_STORAGE_KEY = 'sage_active_note_id';
+const PENDING_DRAFT_STORAGE_KEY = 'sage_pending_note_draft';
+
+interface PendingNoteDraft {
+    id: string;
+    content: string;
+}
+
+function readSavedActiveNoteId(): string | null {
+    try {
+        return localStorage.getItem(ACTIVE_NOTE_STORAGE_KEY);
+    } catch {
+        return null;
+    }
+}
+
+function readPendingDraft(): PendingNoteDraft | null {
+    try {
+        const raw = localStorage.getItem(PENDING_DRAFT_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as Partial<PendingNoteDraft>;
+        if (typeof parsed.id === 'string' && typeof parsed.content === 'string') {
+            return { id: parsed.id, content: parsed.content };
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function savePendingDraft(id: string, content: string): void {
+    try {
+        localStorage.setItem(PENDING_DRAFT_STORAGE_KEY, JSON.stringify({ id, content }));
+    } catch {
+        // игнорируем ошибки доступа к localStorage
+    }
+}
+
+function clearPendingDraft(id?: string): void {
+    try {
+        if (!id) {
+            localStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
+            return;
+        }
+        const current = readPendingDraft();
+        if (current && current.id === id) {
+            localStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
+        }
+    } catch {
+        // игнорируем ошибки доступа к localStorage
+    }
+}
 
 export function useNotes() {
     const [notes, setNotes] = useState<Note[]>([]);
@@ -63,7 +117,7 @@ export function useNotes() {
         setContent(next);
     };
 
-    const fetchData = async (selectFirst: boolean = false): Promise<Note[]> => {
+    const fetchData = async (restoreInitial: boolean = false): Promise<Note[]> => {
         try {
             const [backendNotes, backendProjects] = await Promise.all([
                 notesApi.getAll(),
@@ -99,11 +153,40 @@ export function useNotes() {
                     folder: currentProjects.find((p) => p.id === n.projectId)?.title || ROOT_FOLDER_NAME,
                 }));
 
+            // Если при перезагрузке остался несинхронизированный черновик — восстанавливаем и досылаем на сервер
+            if (restoreInitial) {
+                const draft = readPendingDraft();
+                if (draft) {
+                    const noteIndex = mappedNotes.findIndex((n) => n.id === draft.id);
+                    if (noteIndex === -1 || mappedNotes[noteIndex].content === draft.content) {
+                        clearPendingDraft(draft.id);
+                    } else {
+                        const noteToSync = mappedNotes[noteIndex];
+                        mappedNotes[noteIndex] = { ...noteToSync, content: draft.content };
+
+                        const targetFolder = currentProjects.find((p) => p.title === noteToSync.folder);
+                        const projectId = targetFolder?.id || rootFolder?.id;
+
+                        if (projectId) {
+                            void notesApi
+                                .update(noteToSync.id, projectId, noteToSync.title, draft.content)
+                                .then(() => clearPendingDraft(noteToSync.id))
+                                .catch((err) => console.error('Ошибка синхронизации черновика:', err));
+                        }
+                    }
+                }
+            }
+
             setNotes(mappedNotes);
 
-            if (selectFirst && mappedNotes.length > 0 && !activeNoteId) {
-                setActiveNoteId(mappedNotes[0].id);
-                setContent(mappedNotes[0].content);
+            if (restoreInitial && mappedNotes.length > 0 && !activeNoteId) {
+                const savedNoteId = readSavedActiveNoteId();
+                const initialNote =
+                    (savedNoteId ? mappedNotes.find((n) => n.id === savedNoteId) : undefined) ||
+                    mappedNotes[0];
+
+                setActiveNoteId(initialNote.id);
+                setContent(initialNote.content);
                 resetHistory();
             }
 
@@ -119,7 +202,70 @@ export function useNotes() {
         fetchData(true).finally(() => setIsLoading(false));
     }, []);
 
+    useEffect(() => {
+        if (isLoading) return;
+        try {
+            if (activeNoteId) {
+                localStorage.setItem(ACTIVE_NOTE_STORAGE_KEY, activeNoteId);
+            } else {
+                localStorage.removeItem(ACTIVE_NOTE_STORAGE_KEY);
+            }
+        } catch {
+            // игнорируем ошибки доступа к localStorage
+        }
+    }, [activeNoteId, isLoading]);
+
     const activeNote = notes.find((n) => n.id === activeNoteId) || null;
+
+    const saveContent = useCallback(
+        async (
+            targetNoteId?: string,
+            textToSave?: string,
+            noteTitle?: string,
+            options?: { keepalive?: boolean }
+        ): Promise<boolean> => {
+            const id = targetNoteId || activeNoteId;
+            if (!id) return false;
+
+            const existingNote = notes.find((n) => n.id === id);
+            const folderName = existingNote ? existingNote.folder : ROOT_FOLDER_NAME;
+            const title = noteTitle || (existingNote ? existingNote.title : 'Новая заметка');
+            const finalText = textToSave !== undefined ? textToSave : content;
+
+            const targetFolder = folders.find((f) => f.title === folderName);
+            const projectId = targetFolder ? targetFolder.id : rootProjectId;
+            if (!projectId) return false;
+
+            if (options?.keepalive) {
+                savePendingDraft(id, finalText);
+            }
+
+            try {
+                await notesApi.update(id, projectId, title, finalText, options);
+                clearPendingDraft(id);
+                setNotes((prev) =>
+                    prev.map((n) => (n.id === id ? { ...n, content: finalText, title } : n))
+                );
+                return true;
+            } catch (err) {
+                console.error('Ошибка сохранения:', err);
+                if (!options?.keepalive) {
+                    setError('Не удалось сохранить заметку.');
+                }
+                return false;
+            }
+        },
+        [activeNoteId, content, folders, notes, rootProjectId]
+    );
+
+    const { saveStatus, isDirty, saveNow, flushSave, cancelAutoSave } = useAutoSave({
+        noteId: activeNote?.id ?? null,
+        title: activeNote?.title ?? null,
+        content,
+        savedContent: activeNote?.content ?? null,
+        onSave: (id, text, title, options) => saveContent(id, text, title, options),
+        intervalMs: 60_000,
+    });
 
     const createNote = async (
         title: string,
@@ -131,6 +277,10 @@ export function useNotes() {
         const targetFolder = folders.find((f) => f.title === folderName);
         const projectId = targetFolder ? targetFolder.id : rootProjectId;
         if (!projectId) return null;
+
+        if (options?.select) {
+            await flushSave();
+        }
 
         const existingIds = new Set(notes.map((n) => n.id));
 
@@ -168,12 +318,20 @@ export function useNotes() {
     };
 
     const deleteNote = async (id: string) => {
+        if (activeNoteId === id) {
+            cancelAutoSave();
+        }
+        clearPendingDraft(id);
+
         try {
             await notesApi.delete(id);
-            setNotes((prev) => prev.filter((n) => n.id !== id));
+            const remainingNotes = notes.filter((n) => n.id !== id);
+            setNotes(remainingNotes);
+
             if (activeNoteId === id) {
-                setActiveNoteId(null);
-                setContent('');
+                const nextNote = remainingNotes[0] || null;
+                setActiveNoteId(nextNote?.id ?? null);
+                setContent(nextNote?.content ?? '');
                 resetHistory();
             }
         } catch (err) {
@@ -182,35 +340,18 @@ export function useNotes() {
         }
     };
 
-    const saveContent = async (
-        targetNoteId?: string,
-        textToSave?: string,
-        noteTitle?: string
-    ): Promise<boolean> => {
-        const id = targetNoteId || activeNoteId;
-        if (!id) return false;
-
-        const existingNote = notes.find((n) => n.id === id);
-        const folderName = existingNote ? existingNote.folder : ROOT_FOLDER_NAME;
-        const title = noteTitle || (existingNote ? existingNote.title : 'Новая заметка');
-        const finalText = textToSave !== undefined ? textToSave : content;
-
-        const targetFolder = folders.find((f) => f.title === folderName);
-        const projectId = targetFolder ? targetFolder.id : rootProjectId;
-        if (!projectId) return false;
-
-        try {
-            await notesApi.update(id, projectId, title, finalText);
-            setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, content: finalText, title } : n)));
-            return true;
-        } catch (err) {
-            console.error('Ошибка сохранения:', err);
-            setError('Не удалось сохранить заметку.');
-            return false;
-        }
-    };
-
     const selectNote = (note: Note) => {
+        if (note.id === activeNoteId) return;
+
+        if (activeNote && isDirty) {
+            const prevId = activeNote.id;
+            const prevContent = content;
+            setNotes((prev) =>
+                prev.map((n) => (n.id === prevId ? { ...n, content: prevContent } : n))
+            );
+            void flushSave();
+        }
+
         setActiveNoteId(note.id);
         setContent(note.content);
         resetHistory();
@@ -236,9 +377,17 @@ export function useNotes() {
         const projectId = targetFolder ? targetFolder.id : rootProjectId;
         if (!projectId) return;
 
+        const textToPersist = id === activeNoteId ? content : note.content;
+        if (id === activeNoteId) {
+            cancelAutoSave();
+        }
+
         try {
-            await notesApi.update(id, projectId, newTitle, note.content);
-            await fetchData();
+            await notesApi.update(id, projectId, newTitle, textToPersist);
+            clearPendingDraft(id);
+            setNotes((prev) =>
+                prev.map((n) => (n.id === id ? { ...n, title: newTitle, content: textToPersist } : n))
+            );
         } catch (err) {
             console.error('Ошибка переименования заметки:', err);
             setError('Не удалось переименовать заметку.');
@@ -249,12 +398,17 @@ export function useNotes() {
         const folder = folders.find((f) => f.title === folderName);
         if (!folder) return;
 
+        if (activeNote?.folder === folderName) {
+            cancelAutoSave();
+        }
+
         try {
             await projectsApi.delete(folder.id);
             const updatedNotes = await fetchData();
             if (activeNoteId && !updatedNotes.some((n) => n.id === activeNoteId)) {
-                setActiveNoteId(null);
-                setContent('');
+                const nextNote = updatedNotes[0] || null;
+                setActiveNoteId(nextNote?.id ?? null);
+                setContent(nextNote?.content ?? '');
                 resetHistory();
             }
         } catch (err) {
@@ -277,6 +431,9 @@ export function useNotes() {
         redo,
         canUndo: history.past.length > 0,
         canRedo: history.future.length > 0,
+        saveStatus,
+        isDirty,
+        saveNow,
         selectNote,
         createNote,
         deleteNote,

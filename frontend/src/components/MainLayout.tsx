@@ -54,6 +54,7 @@ export function MainLayout() {
             onOcr: handleTriggerOcr,
             onUndo: notesState.undo,
             onRedo: notesState.redo,
+            onSave: () => void notesState.saveNow(),
         },
         !!noteToDelete
     );

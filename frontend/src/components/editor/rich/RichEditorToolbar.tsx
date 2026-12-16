@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/react';
+import type { SaveStatus } from '../../../hooks/useAutoSave';
 import { FormattingButtons } from './FormattingButtons';
 import { BlockButtons } from './BlockButtons';
 import { HistoryButtons } from './HistoryButtons';
@@ -10,6 +11,7 @@ interface RichEditorToolbarProps {
     activeNoteId: string | null;
     isFullWidth: boolean;
     onToggleFullWidth: () => void;
+    saveStatus: SaveStatus;
     onSave: () => void;
     onUndo: () => void;
     onRedo: () => void;
@@ -28,6 +30,7 @@ export function RichEditorToolbar({
                                       activeNoteId,
                                       isFullWidth,
                                       onToggleFullWidth,
+                                      saveStatus,
                                       onSave,
                                       onUndo,
                                       onRedo,
@@ -64,6 +67,7 @@ export function RichEditorToolbar({
 
             <EditorActionButtons
                 activeNoteId={activeNoteId}
+                saveStatus={saveStatus}
                 onSave={onSave}
                 onUploadFile={onUploadFile}
                 isFileUploading={isFileUploading}

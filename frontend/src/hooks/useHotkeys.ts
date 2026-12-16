@@ -7,6 +7,7 @@ export interface HotkeyHandlers {
     onOcr: () => void;
     onUndo: () => void;
     onRedo: () => void;
+    onSave: () => void;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -28,7 +29,14 @@ export function useHotkeys(handlers: HotkeyHandlers, disabled: boolean = false) 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.repeat) return;
 
-            // Ctrl+Z / Ctrl+Y для редактора (в обычных <input> вроде чата или переименования работает нативная отмена)
+            // Ctrl+S — принудительное сохранение заметки
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyS') {
+                e.preventDefault();
+                handlersRef.current.onSave();
+                return;
+            }
+
+            // Ctrl+Z / Ctrl+Y для редактора (в обычных <input> работает нативная отмена)
             if ((e.ctrlKey || e.metaKey) && !e.altKey) {
                 if (e.target instanceof HTMLElement && e.target.tagName === 'INPUT') return;
 
@@ -45,7 +53,7 @@ export function useHotkeys(handlers: HotkeyHandlers, disabled: boolean = false) 
                 }
             }
 
-            // Delete — удаление открытой заметки, только если курсор не стоит в поле ввода или тексте
+            // Delete — удаление открытой заметки, только если курсор не стоит в тексте
             if (e.key === 'Delete' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
                 if (isEditableElement(e.target)) return;
                 e.preventDefault();

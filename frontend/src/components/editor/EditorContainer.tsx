@@ -21,21 +21,14 @@ export function EditorContainer({
                                 }: EditorContainerProps) {
     const {
         activeNoteId, activeNote, content, updateContent,
-        undo, redo, canUndo, canRedo, saveContent, renameNote, isLoading,
+        undo, redo, canUndo, canRedo, saveStatus, saveNow,
+        saveContent, renameNote, isLoading,
     } = notesState;
     const { isOcrLoading, uploadAndRecognize } = useOcr();
 
     const isEditorRecording = voice.isRecording && voice.activeTarget === 'editor';
     const isEditorVoiceLoading = voice.isRecognizing && voice.activeTarget === 'editor';
     const isEditorVoiceDisabled = voice.activeTarget !== null && voice.activeTarget !== 'editor';
-
-    const handleSaveNote = async () => {
-        if (!activeNoteId || !activeNote) return;
-        const saved = await saveContent(activeNoteId, content, activeNote.title);
-        if (saved) {
-            addMessage('assistant', 'Заметка сохранена!');
-        }
-    };
 
     const handleEditorRecordVoice = async () => {
         if (!activeNoteId || !activeNote || isEditorVoiceDisabled) return;
@@ -114,7 +107,8 @@ export function EditorContainer({
             <RichNoteEditor
                 content={content}
                 onChangeContent={updateContent}
-                onSave={() => void handleSaveNote()}
+                saveStatus={saveStatus}
+                onSave={() => void saveNow()}
                 onUndo={undo}
                 onRedo={redo}
                 canUndo={canUndo}

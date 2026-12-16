@@ -68,16 +68,27 @@ export const notesApi = {
         });
     },
 
-    update: async (id: string, projectId: string, title: string, text: string): Promise<void> => {
+    update: async (
+        id: string,
+        projectId: string,
+        title: string,
+        text: string,
+        options?: { keepalive?: boolean }
+    ): Promise<void> => {
+        const body = JSON.stringify({
+            userId: DEFAULT_USER_ID,
+            projectId,
+            title,
+            text,
+        });
+
+        const useKeepalive = Boolean(options?.keepalive && body.length < 60_000);
+
         await request(`/api/notes/update/${id}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                userId: DEFAULT_USER_ID,
-                projectId,
-                title,
-                text,
-            }),
+            body,
+            keepalive: useKeepalive,
         });
     },
 
