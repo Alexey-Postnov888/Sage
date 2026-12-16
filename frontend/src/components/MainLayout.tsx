@@ -1,16 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
-import { SidebarContainer } from './sidebar/SidebarContainer';
+import { SidebarContainer, type SidebarContainerHandle } from './sidebar/SidebarContainer';
 import { EditorContainer } from './editor/EditorContainer';
-import { ChatContainer } from './chat/ChatContainer';
+import { ChatContainer, type ChatContainerHandle } from './chat/ChatContainer';
+import { ConfirmModal } from './common/ConfirmModal';
 import { useNotes } from '../hooks/useNotes';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
+import { useHotkeys } from '../hooks/useHotkeys';
 import { ROOT_FOLDER_NAME } from '../api/constants';
+import type { Note } from '../types';
 
 export function MainLayout() {
     const [isChatOpen, setIsChatOpen] = useState(false);
     const [voiceChatFolder, setVoiceChatFolder] = useState<string>(ROOT_FOLDER_NAME);
+    const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
+
+    const sidebarRef = useRef<SidebarContainerHandle>(null);
+    const chatRef = useRef<ChatContainerHandle>(null);
 
     const notesState = useNotes();
     const voice = useVoiceRecorder();
@@ -21,6 +28,35 @@ export function MainLayout() {
             return created !== null;
         },
     });
+
+    const handleTriggerSummarize = () => {
+        setIsChatOpen(true);
+        chatRef.current?.triggerSummarize();
+    };
+
+    const handleTriggerOcr = () => {
+        setIsChatOpen(true);
+        chatRef.current?.triggerOcr();
+    };
+
+    useHotkeys(
+        {
+            onCreateNote: () => {
+                const targetFolder = notesState.activeNote?.folder || ROOT_FOLDER_NAME;
+                sidebarRef.current?.startCreateNote(targetFolder);
+            },
+            onDeleteNote: () => {
+                if (notesState.activeNote) {
+                    setNoteToDelete(notesState.activeNote);
+                }
+            },
+            onSummarize: handleTriggerSummarize,
+            onOcr: handleTriggerOcr,
+            onUndo: notesState.undo,
+            onRedo: notesState.redo,
+        },
+        !!noteToDelete
+    );
 
     useEffect(() => {
         if (!notesState.error) return;
@@ -46,8 +82,11 @@ export function MainLayout() {
     return (
         <div className="flex h-screen bg-[#121212] text-gray-200 overflow-hidden font-sans relative">
             <SidebarContainer
+                ref={sidebarRef}
                 notesState={notesState}
                 onChatVoiceStart={handleChatVoiceStart}
+                onSummarize={handleTriggerSummarize}
+                onOcr={handleTriggerOcr}
             />
 
             <EditorContainer
@@ -59,6 +98,7 @@ export function MainLayout() {
             />
 
             <ChatContainer
+                ref={chatRef}
                 isOpen={isChatOpen}
                 onClose={() => setIsChatOpen(false)}
                 notesState={notesState}
@@ -66,6 +106,17 @@ export function MainLayout() {
                 chat={chat}
                 voiceFolder={voiceChatFolder}
                 onResetVoiceFolder={() => setVoiceChatFolder(ROOT_FOLDER_NAME)}
+            />
+
+            <ConfirmModal
+                isOpen={!!noteToDelete}
+                title="Удаление заметки"
+                message={`Вы уверены, что хотите удалить заметку "${noteToDelete?.title}"?`}
+                onConfirm={() => {
+                    if (noteToDelete) void notesState.deleteNote(noteToDelete.id);
+                    setNoteToDelete(null);
+                }}
+                onCancel={() => setNoteToDelete(null)}
             />
 
             {notesState.error && (

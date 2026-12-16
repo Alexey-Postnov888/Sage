@@ -52,7 +52,7 @@ export function Sidebar(props: SidebarProps) {
                     <button
                         onClick={() => props.onStartCreateNote(ROOT_FOLDER_NAME)}
                         className="p-1 bg-transparent hover:bg-[#2a2a2a] text-gray-500 hover:text-gray-300 rounded transition-colors"
-                        title="Создать заметку"
+                        title="Создать заметку (Alt+N)"
                     >
                         <Plus size={16} />
                     </button>

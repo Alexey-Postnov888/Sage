@@ -7,6 +7,10 @@ interface NoteEditorProps {
     content: string;
     onChangeContent: (val: string) => void;
     onSave: () => void;
+    onUndo: () => void;
+    onRedo: () => void;
+    canUndo: boolean;
+    canRedo: boolean;
     activeNoteId: string | null;
     isLoading: boolean;
     onUploadFile: (file: File) => void;
@@ -21,6 +25,10 @@ export function NoteEditor({
                                content,
                                onChangeContent,
                                onSave,
+                               onUndo,
+                               onRedo,
+                               canUndo,
+                               canRedo,
                                activeNoteId,
                                isLoading,
                                onUploadFile,
@@ -45,7 +53,7 @@ export function NoteEditor({
         return (
             <div className="flex-1 h-full bg-[#121212] flex flex-col items-center justify-center gap-3 text-gray-500">
                 <FileText size={32} className="text-gray-700" />
-                <p className="text-sm">Выберите заметку слева или создайте новую</p>
+                <p className="text-sm">Выберите заметку слева или создайте новую (Alt+N)</p>
             </div>
         );
     }
@@ -57,6 +65,10 @@ export function NoteEditor({
                 onModeChange={setMode}
                 activeNoteId={activeNoteId}
                 onSave={onSave}
+                onUndo={onUndo}
+                onRedo={onRedo}
+                canUndo={canUndo}
+                canRedo={canRedo}
                 onUploadFile={onUploadFile}
                 isFileUploading={isFileUploading}
                 onRecordVoice={onRecordVoice}

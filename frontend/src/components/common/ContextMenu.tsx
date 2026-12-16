@@ -1,7 +1,8 @@
-interface MenuItem {
+export interface MenuItem {
     label: string;
+    shortcut?: string;
     onClick: () => void;
-    danger?: boolean; // Для красного цвета (удаление)
+    danger?: boolean;
 }
 
 interface ContextMenuProps {
@@ -14,9 +15,9 @@ interface ContextMenuProps {
 export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     return (
         <div
-            className="fixed bg-[#1e1e1e] border border-[#333] rounded-md shadow-2xl py-1.5 w-48 z-50 text-sm animate-in"
+            className="fixed bg-[#1e1e1e] border border-[#333] rounded-md shadow-2xl py-1.5 w-56 z-50 text-sm animate-in"
             style={{ top: y, left: x }}
-            onClick={(e) => e.stopPropagation()} // Чтобы клик по меню не закрывал его сразу
+            onClick={(e) => e.stopPropagation()}
         >
             {items.map((item, idx) => (
                 <div key={idx}>
@@ -24,11 +25,19 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                         <div className="h-px bg-[#333] my-1"></div>
                     ) : (
                         <button
-                            onClick={() => { item.onClick(); onClose(); }}
-                            className={`w-full text-left px-3 py-2 hover:bg-[#2a2a2a] transition-colors
+                            onClick={() => {
+                                item.onClick();
+                                onClose();
+                            }}
+                            className={`w-full flex items-center justify-between gap-3 text-left px-3 py-2 hover:bg-[#2a2a2a] transition-colors
                 ${item.danger ? 'text-red-400 hover:text-red-300' : 'text-gray-300'}`}
                         >
-                            {item.label}
+                            <span>{item.label}</span>
+                            {item.shortcut && (
+                                <span className="text-[11px] text-gray-500 font-mono shrink-0">
+                                    {item.shortcut}
+                                </span>
+                            )}
                         </button>
                     )}
                 </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Note } from '../types';
 import { DEFAULT_WORKSPACE_ID, ROOT_FOLDER_NAME } from '../api/constants';
 import { notesApi, projectsApi, type BackendProject } from '../api/contentService';
@@ -8,11 +8,60 @@ export function useNotes() {
     const [folders, setFolders] = useState<BackendProject[]>([]);
     const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
     const [content, setContent] = useState('');
+    const [history, setHistory] = useState<{ past: string[]; future: string[] }>({ past: [], future: [] });
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [rootProjectId, setRootProjectId] = useState<string | null>(null);
 
+    const lastEditTimeRef = useRef(0);
+
     const clearError = () => setError(null);
+
+    const resetHistory = () => {
+        setHistory({ past: [], future: [] });
+        lastEditTimeRef.current = 0;
+    };
+
+    const updateContent = (nextContent: string, immediate: boolean = false) => {
+        if (nextContent === content) return;
+
+        const now = Date.now();
+        const shouldPush = immediate || now - lastEditTimeRef.current > 400 || history.past.length === 0;
+
+        if (shouldPush) {
+            setHistory((prev) => ({
+                past: [...prev.past.slice(-49), content],
+                future: [],
+            }));
+        } else if (history.future.length > 0) {
+            setHistory((prev) => ({ ...prev, future: [] }));
+        }
+
+        lastEditTimeRef.current = immediate ? 0 : now;
+        setContent(nextContent);
+    };
+
+    const undo = () => {
+        if (history.past.length === 0) return;
+        const previous = history.past[history.past.length - 1];
+        setHistory((prev) => ({
+            past: prev.past.slice(0, -1),
+            future: [content, ...prev.future.slice(0, 49)],
+        }));
+        lastEditTimeRef.current = 0;
+        setContent(previous);
+    };
+
+    const redo = () => {
+        if (history.future.length === 0) return;
+        const next = history.future[0];
+        setHistory((prev) => ({
+            past: [...prev.past.slice(-49), content],
+            future: prev.future.slice(1),
+        }));
+        lastEditTimeRef.current = 0;
+        setContent(next);
+    };
 
     const fetchData = async (selectFirst: boolean = false): Promise<Note[]> => {
         try {
@@ -55,6 +104,7 @@ export function useNotes() {
             if (selectFirst && mappedNotes.length > 0 && !activeNoteId) {
                 setActiveNoteId(mappedNotes[0].id);
                 setContent(mappedNotes[0].content);
+                resetHistory();
             }
 
             return mappedNotes;
@@ -95,6 +145,7 @@ export function useNotes() {
             if (createdNote && options?.select) {
                 setActiveNoteId(createdNote.id);
                 setContent(createdNote.content);
+                resetHistory();
             }
 
             return createdNote;
@@ -123,6 +174,7 @@ export function useNotes() {
             if (activeNoteId === id) {
                 setActiveNoteId(null);
                 setContent('');
+                resetHistory();
             }
         } catch (err) {
             console.error('Ошибка удаления:', err);
@@ -161,6 +213,7 @@ export function useNotes() {
     const selectNote = (note: Note) => {
         setActiveNoteId(note.id);
         setContent(note.content);
+        resetHistory();
     };
 
     const renameFolder = async (oldName: string, newName: string) => {
@@ -202,6 +255,7 @@ export function useNotes() {
             if (activeNoteId && !updatedNotes.some((n) => n.id === activeNoteId)) {
                 setActiveNoteId(null);
                 setContent('');
+                resetHistory();
             }
         } catch (err) {
             console.error('Ошибка удаления папки:', err);
@@ -218,6 +272,11 @@ export function useNotes() {
         activeNote,
         content,
         setContent,
+        updateContent,
+        undo,
+        redo,
+        canUndo: history.past.length > 0,
+        canRedo: history.future.length > 0,
         selectNote,
         createNote,
         deleteNote,

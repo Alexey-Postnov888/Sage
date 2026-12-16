@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { X, Bot } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 import { ChatMessagesList } from './ChatMessagesList';
@@ -16,6 +17,7 @@ interface ChatPanelProps {
     isVoiceDisabled: boolean;
     isSummarizing: boolean;
     isOcrLoading: boolean;
+    ocrInputRef?: RefObject<HTMLInputElement | null>;
 }
 
 export function ChatPanel({
@@ -31,6 +33,7 @@ export function ChatPanel({
                               isVoiceDisabled,
                               isSummarizing,
                               isOcrLoading,
+                              ocrInputRef,
                           }: ChatPanelProps) {
     return (
         <div
@@ -60,6 +63,7 @@ export function ChatPanel({
                 isVoiceDisabled={isVoiceDisabled}
                 isSummarizing={isSummarizing}
                 isOcrLoading={isOcrLoading}
+                fileInputRef={ocrInputRef}
             />
         </div>
     );

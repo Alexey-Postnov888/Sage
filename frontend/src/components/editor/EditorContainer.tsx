@@ -19,7 +19,10 @@ export function EditorContainer({
                                     voice,
                                     addMessage,
                                 }: EditorContainerProps) {
-    const { activeNoteId, activeNote, content, setContent, saveContent, renameNote, isLoading } = notesState;
+    const {
+        activeNoteId, activeNote, content, updateContent,
+        undo, redo, canUndo, canRedo, saveContent, renameNote, isLoading,
+    } = notesState;
     const { isOcrLoading, uploadAndRecognize } = useOcr();
 
     const isEditorRecording = voice.isRecording && voice.activeTarget === 'editor';
@@ -44,7 +47,7 @@ export function EditorContainer({
                 const text = await voice.stopAndRecognize();
                 if (text.trim()) {
                     const newContent = content ? `${content}\n\n${text.trim()}` : text.trim();
-                    setContent(newContent);
+                    updateContent(newContent, true);
                     const saved = await saveContent(activeNoteId, newContent, activeNote.title);
                     if (saved) {
                         addMessage('assistant', 'Текст добавлен в заметку.');
@@ -75,7 +78,7 @@ export function EditorContainer({
             const attachmentMarkdown = buildAttachmentMarkdown(fileData, text);
             const finalContent = content ? `${content}\n\n${attachmentMarkdown}` : attachmentMarkdown;
 
-            setContent(finalContent);
+            updateContent(finalContent, true);
             const saved = await saveContent(activeNoteId, finalContent, activeNote.title);
             if (!saved) return;
 
@@ -104,8 +107,12 @@ export function EditorContainer({
             />
             <NoteEditor
                 content={content}
-                onChangeContent={setContent}
+                onChangeContent={updateContent}
                 onSave={handleSaveNote}
+                onUndo={undo}
+                onRedo={redo}
+                canUndo={canUndo}
+                canRedo={canRedo}
                 activeNoteId={activeNoteId}
                 isLoading={isLoading}
                 onUploadFile={(file) => void handleUploadFile(file)}

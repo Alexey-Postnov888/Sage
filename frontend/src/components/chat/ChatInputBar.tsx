@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { Send, Sparkles, Loader2, FileScan } from 'lucide-react';
 import { VoiceRecorderButton } from '../common/VoiceRecorderButton';
 
@@ -12,6 +12,7 @@ interface ChatInputBarProps {
     isVoiceDisabled: boolean;
     isSummarizing: boolean;
     isOcrLoading: boolean;
+    fileInputRef?: RefObject<HTMLInputElement | null>;
 }
 
 export function ChatInputBar({
@@ -24,9 +25,11 @@ export function ChatInputBar({
                                  isVoiceDisabled,
                                  isSummarizing,
                                  isOcrLoading,
+                                 fileInputRef,
                              }: ChatInputBarProps) {
     const [inputText, setInputText] = useState('');
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const internalFileInputRef = useRef<HTMLInputElement>(null);
+    const inputRef = fileInputRef ?? internalFileInputRef;
 
     const handleSend = () => {
         if (inputText.trim()) {
@@ -39,7 +42,7 @@ export function ChatInputBar({
         const file = e.target.files?.[0];
         if (file) {
             onOcrFile(file);
-            if (fileInputRef.current) fileInputRef.current.value = '';
+            if (inputRef.current) inputRef.current.value = '';
         }
     };
 
@@ -48,7 +51,7 @@ export function ChatInputBar({
             <input
                 type="file"
                 accept=".jpeg,.jpg,.png,.pdf"
-                ref={fileInputRef}
+                ref={inputRef}
                 onChange={handleFileChange}
                 className="hidden"
             />
@@ -66,15 +69,15 @@ export function ChatInputBar({
                         onClick={onSummarize}
                         disabled={isSummarizing}
                         className="text-gray-500 hover:text-purple-400 p-1 disabled:opacity-50"
-                        title="Суммаризировать"
+                        title="Суммаризировать (Alt+S)"
                     >
                         {isSummarizing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                     </button>
                     <button
-                        onClick={() => fileInputRef.current?.click()}
+                        onClick={() => inputRef.current?.click()}
                         disabled={isOcrLoading}
                         className="text-gray-500 hover:text-blue-400 p-1 disabled:opacity-50"
-                        title="Распознать файл (OCR)"
+                        title="Распознать файл / OCR (Alt+O)"
                     >
                         {isOcrLoading ? <Loader2 size={16} className="animate-spin" /> : <FileScan size={16} />}
                     </button>
