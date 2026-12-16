@@ -1,35 +1,78 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileText } from 'lucide-react';
 
 interface NoteItemProps {
     title: string;
     isActive: boolean;
+    isRenaming: boolean;
     onClick: () => void;
     onContextMenu: (e: React.MouseEvent) => void;
+    onStartRename: () => void;
     onRename: (newTitle: string) => void;
+    onCancelRename: () => void;
 }
 
-export function NoteItem({ title, isActive, onClick, onContextMenu, onRename }: NoteItemProps) {
-    const [isEditing, setIsEditing] = useState(false);
+export function NoteItem({
+                             title,
+                             isActive,
+                             isRenaming,
+                             onClick,
+                             onContextMenu,
+                             onStartRename,
+                             onRename,
+                             onCancelRename,
+                         }: NoteItemProps) {
     const [editValue, setEditValue] = useState(title);
+    const isSubmittedRef = useRef(false);
 
-    const handleSave = () => {
-        onRename(editValue);
-        setIsEditing(false);
+    useEffect(() => {
+        setEditValue(title);
+        if (isRenaming) {
+            isSubmittedRef.current = false;
+        }
+    }, [title, isRenaming]);
+
+    const handleCommit = () => {
+        if (isSubmittedRef.current) return;
+        isSubmittedRef.current = true;
+
+        const trimmed = editValue.trim();
+        if (trimmed && trimmed !== title) {
+            onRename(trimmed);
+        } else {
+            setEditValue(title);
+        }
+        onCancelRename();
     };
 
-    if (isEditing) {
+    const handleCancel = () => {
+        if (isSubmittedRef.current) return;
+        isSubmittedRef.current = true;
+        setEditValue(title);
+        onCancelRename();
+    };
+
+    if (isRenaming) {
         return (
-            <div className="flex items-center gap-2 px-2 py-1">
-                <FileText size={14} className="text-gray-600" />
+            <div className="flex items-center gap-2 px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                <FileText size={14} className="text-gray-600 shrink-0" />
                 <input
                     autoFocus
                     value={editValue}
                     onChange={(e) => setEditValue(e.target.value)}
-                    onBlur={handleSave}
+                    onFocus={(e) => {
+                        isSubmittedRef.current = false;
+                        e.currentTarget.select();
+                    }}
+                    onBlur={handleCommit}
                     onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSave();
-                        if (e.key === 'Escape') { setIsEditing(false); setEditValue(title); }
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleCommit();
+                        } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            handleCancel();
+                        }
                     }}
                     className="bg-[#121212] border border-gray-600 text-gray-200 text-sm px-1 py-0.5 rounded outline-none w-full"
                 />
@@ -43,9 +86,9 @@ export function NoteItem({ title, isActive, onClick, onContextMenu, onRename }: 
         ${isActive ? 'bg-[#2a2a2a] text-gray-200 font-medium' : 'text-gray-500 hover:bg-[#1e1e1e] hover:text-gray-300'}`}
             onClick={onClick}
             onContextMenu={onContextMenu}
-            onDoubleClick={() => setIsEditing(true)}
+            onDoubleClick={onStartRename}
         >
-            <FileText size={14} className={isActive ? 'text-gray-400' : 'text-gray-600'} />
+            <FileText size={14} className={`shrink-0 ${isActive ? 'text-gray-400' : 'text-gray-600'}`} />
             <span className="truncate">{title}</span>
         </div>
     );

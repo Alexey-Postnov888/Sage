@@ -20,6 +20,8 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
     const [menuContext, setMenuContext] = useState<MenuContext | null>(null);
     const [isCreatingFolder, setIsCreatingFolder] = useState(false);
     const [isCreatingNote, setIsCreatingNote] = useState<{ folder: string } | null>(null);
+    const [renamingNoteId, setRenamingNoteId] = useState<string | null>(null);
+    const [renamingFolderName, setRenamingFolderName] = useState<string | null>(null);
     const [folderToDelete, setFolderToDelete] = useState<string | null>(null);
 
     const handleContextMenu = (e: React.MouseEvent, context?: MenuContext) => {
@@ -31,11 +33,29 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
     const closeMenu = () => setMenuContext(null);
 
     useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') closeMenu();
+        };
+
         window.addEventListener('click', closeMenu);
-        return () => window.removeEventListener('click', closeMenu);
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.removeEventListener('click', closeMenu);
+            window.removeEventListener('keydown', handleKeyDown);
+        };
     }, []);
 
     const handleStartCreateNote = (folder: string = ROOT_FOLDER_NAME) => setIsCreatingNote({ folder });
+
+    const handleStartRenameNote = (id: string) => {
+        setRenamingFolderName(null);
+        setRenamingNoteId(id);
+    };
+
+    const handleStartRenameFolder = (name: string) => {
+        setRenamingNoteId(null);
+        setRenamingFolderName(name);
+    };
 
     const getMenuItems = () => {
         if (!menuContext) return [];
@@ -53,7 +73,7 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
             if (!note) return [];
             return [
                 { label: 'Открыть', onClick: () => selectNote(note) },
-                { label: 'Переименовать', onClick: () => window.dispatchEvent(new CustomEvent('rename-note-trigger', { detail: note.title })) },
+                { label: 'Переименовать', onClick: () => handleStartRenameNote(note.id) },
                 { label: 'Скопировать', onClick: () => console.log('Копирование...') },
                 { label: '---', onClick: () => {} },
                 { label: 'Удалить', onClick: () => void deleteNote(note.id), danger: true },
@@ -64,7 +84,7 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
             return [
                 { label: 'Создать заметку', onClick: () => handleStartCreateNote(menuContext.name) },
                 { label: 'Голосовая заметка', onClick: () => onChatVoiceStart(menuContext.name) },
-                { label: 'Переименовать', onClick: () => window.dispatchEvent(new CustomEvent('rename-folder-trigger', { detail: menuContext.name })) },
+                { label: 'Переименовать', onClick: () => handleStartRenameFolder(menuContext.name) },
                 { label: 'Вставить заметку', onClick: () => console.log('Вставка...') },
                 { label: '---', onClick: () => {} },
                 { label: 'Удалить папку', onClick: () => setFolderToDelete(menuContext.name), danger: true },
@@ -81,6 +101,8 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
                 activeNoteId={activeNoteId}
                 isCreatingFolder={isCreatingFolder}
                 isCreatingNote={isCreatingNote}
+                renamingNoteId={renamingNoteId}
+                renamingFolderName={renamingFolderName}
                 onStartCreateNote={handleStartCreateNote}
                 onCreateFolder={() => setIsCreatingFolder(true)}
                 onSaveNewFolder={(name) => { void createFolder(name); setIsCreatingFolder(false); }}
@@ -88,7 +110,11 @@ export function SidebarContainer({ notesState, onChatVoiceStart }: SidebarContai
                 onSaveNewNote={(title, folder) => { void createNote(title, folder, '', { select: true }); setIsCreatingNote(null); }}
                 onCancelCreateNote={() => setIsCreatingNote(null)}
                 onSelectNote={selectNote}
+                onStartRenameNote={handleStartRenameNote}
+                onCancelRenameNote={() => setRenamingNoteId(null)}
                 onRenameNote={renameNote}
+                onStartRenameFolder={handleStartRenameFolder}
+                onCancelRenameFolder={() => setRenamingFolderName(null)}
                 onRenameFolder={renameFolder}
                 onContextMenu={handleContextMenu}
             />
