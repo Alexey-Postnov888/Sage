@@ -30,6 +30,8 @@ dependencies {
 	// Тесты
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+	implementation("ru.alexeypostnov:spring-boot-starter-sage-plugin-registry:0.1.0")
 }
 
 tasks.withType<Test> {
