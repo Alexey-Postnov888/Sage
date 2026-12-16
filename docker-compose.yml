@@ -21,6 +21,28 @@ services:
       - postgres-registry
     restart: unless-stopped
 
+  postgres-command:
+    image: postgres:18
+    env_file: CommandService/env/.env
+    ports:
+      - "5456:5432"
+    volumes:
+      - postgres_command_data:/var/lib/postgresql
+    restart: unless-stopped
+
+  command-service:
+    build: ./CommandService
+    ports:
+      - "8088:8080"
+    env_file:
+      - CommandService/env/.env.docker
+      - CommandService/env/.env
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+    depends_on:
+      - postgres-command
+    restart: unless-stopped
+
   summary-service:
     build: ./SummaryService
     ports:
@@ -179,6 +201,7 @@ services:
 
 volumes:
   postgres_registry_data:
+  postgres_command_data:
   ocr_data:
   content_data:
   seaweedfs-data:
