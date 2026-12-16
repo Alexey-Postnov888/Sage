@@ -24,7 +24,7 @@ export function EditorActionButtons({
                                         isVoiceDisabled,
                                     }: EditorActionButtonsProps) {
     return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
             {activeNoteId && (
                 <VoiceRecorderButton
                     isRecording={isRecording}
@@ -39,16 +39,18 @@ export function EditorActionButtons({
                 <FileUploader
                     onSelectFile={onUploadFile}
                     isLoading={isFileUploading}
+                    responsiveLabel
                 />
             )}
 
             <button
                 type="button"
                 onClick={onSave}
-                className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-400/10 hover:bg-emerald-400/20 rounded transition-colors"
+                className="flex items-center gap-1.5 px-2 @3xl:px-3 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-400/10 hover:bg-emerald-400/20 rounded transition-colors whitespace-nowrap"
                 title="Сохранить заметку"
             >
-                <Save size={14} /> Сохранить
+                <Save size={14} />
+                <span className="hidden @3xl:inline">Сохранить</span>
             </button>
         </div>
     );

@@ -62,38 +62,44 @@ export function EditorContainer({
         }
     };
 
-    const handleUploadFile = async (file: File) => {
-        if (!activeNoteId || !activeNote) return;
+    const handleUploadFiles = async (files: File[]) => {
+        if (!activeNoteId || !activeNote || files.length === 0) return;
 
-        addMessage('assistant', `Загружаю файл "${file.name}"...`);
+        let currentContent = content;
 
-        try {
-            const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, activeNoteId);
+        for (const file of files) {
+            addMessage('assistant', `Загружаю файл "${file.name}"...`);
 
-            if (!fileData) {
-                addMessage('assistant', 'Ошибка: не удалось получить данные загруженного файла.');
-                return;
+            try {
+                const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, activeNoteId);
+
+                if (!fileData) {
+                    addMessage('assistant', `Ошибка: не удалось получить данные файла "${file.name}".`);
+                    continue;
+                }
+
+                const attachmentMarkdown = buildAttachmentMarkdown(fileData, text);
+                currentContent = currentContent
+                    ? `${currentContent}\n\n${attachmentMarkdown}`
+                    : attachmentMarkdown;
+
+                updateContent(currentContent, true);
+                const saved = await saveContent(activeNoteId, currentContent, activeNote.title);
+                if (!saved) continue;
+
+                if (ocrError) {
+                    addMessage('assistant', `Файл "${fileData.filename}" прикреплён и сохранён, но OCR завершился с ошибкой: ${ocrError}`);
+                } else if (isOcrSupported && text) {
+                    addMessage('assistant', `Файл "${fileData.filename}" прикреплён, текст распознан и сохранён.`);
+                } else if (isOcrSupported) {
+                    addMessage('assistant', `Файл "${fileData.filename}" прикреплён и сохранён, но текст на нём не найден.`);
+                } else {
+                    addMessage('assistant', `Файл "${fileData.filename}" прикреплён и сохранён.`);
+                }
+            } catch (e: unknown) {
+                const message = e instanceof Error ? e.message : 'Не удалось загрузить файл.';
+                addMessage('assistant', `Ошибка ("${file.name}"): ${message}`);
             }
-
-            const attachmentMarkdown = buildAttachmentMarkdown(fileData, text);
-            const finalContent = content ? `${content}\n\n${attachmentMarkdown}` : attachmentMarkdown;
-
-            updateContent(finalContent, true);
-            const saved = await saveContent(activeNoteId, finalContent, activeNote.title);
-            if (!saved) return;
-
-            if (ocrError) {
-                addMessage('assistant', `Файл "${fileData.filename}" прикреплен и сохранен, но OCR завершился с ошибкой: ${ocrError}`);
-            } else if (isOcrSupported && text) {
-                addMessage('assistant', `Файл "${fileData.filename}" прикреплен, текст распознан и сохранен.`);
-            } else if (isOcrSupported) {
-                addMessage('assistant', `Файл "${fileData.filename}" прикреплен и сохранен, но текст на нем не найден.`);
-            } else {
-                addMessage('assistant', `Файл "${fileData.filename}" прикреплен и сохранен.`);
-            }
-        } catch (e: unknown) {
-            const message = e instanceof Error ? e.message : 'Не удалось загрузить файл.';
-            addMessage('assistant', `Ошибка: ${message}`);
         }
     };
 
@@ -115,7 +121,7 @@ export function EditorContainer({
                 canRedo={canRedo}
                 activeNoteId={activeNoteId}
                 isLoading={isLoading}
-                onUploadFile={(file) => void handleUploadFile(file)}
+                onUploadFiles={(files) => void handleUploadFiles(files)}
                 isFileUploading={isOcrLoading}
                 onRecordVoice={() => void handleEditorRecordVoice()}
                 isRecording={isEditorRecording}

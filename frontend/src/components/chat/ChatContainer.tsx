@@ -91,9 +91,16 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
             }
         };
 
-        const handleOcrFromChat = async (file: File) => {
-            chat.addMessage('user', `Распознать файл: ${file.name}`);
-            chat.addMessage('assistant', 'Создаю новую заметку и обрабатываю файл...');
+        const handleOcrFilesFromChat = async (files: File[]) => {
+            if (files.length === 0 || isOcrBusy) return;
+
+            const userLabel =
+                files.length === 1
+                    ? `Распознать файл: ${files[0].name}`
+                    : `Обработать файлы (${files.length} шт.): ${files.map((f) => f.name).join(', ')}`;
+
+            chat.addMessage('user', userLabel);
+            chat.addMessage('assistant', 'Создаю новую заметку и обрабатываю файлы...');
             setIsCreatingOcrNote(true);
 
             try {
@@ -111,24 +118,32 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
                     return;
                 }
 
-                const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, newNote.id);
-                if (!fileData) {
-                    chat.addMessage('assistant', 'Ошибка: файл не найден на сервере.');
-                    return;
-                }
+                let finalContent = '';
 
-                const finalContent = buildAttachmentMarkdown(fileData, text);
-                await saveContent(newNote.id, finalContent, finalTitle);
-                setContent(finalContent);
+                for (const file of files) {
+                    const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, newNote.id);
+                    if (!fileData) {
+                        chat.addMessage('assistant', `Ошибка: файл "${file.name}" не найден на сервере.`);
+                        continue;
+                    }
 
-                if (ocrError) {
-                    chat.addMessage('assistant', `Заметка "${finalTitle}" создана, но OCR завершился с ошибкой: ${ocrError}`);
-                } else if (isOcrSupported && text) {
-                    chat.addMessage('assistant', `Текст распознан и сохранен в заметке "${finalTitle}"!`);
-                } else if (isOcrSupported) {
-                    chat.addMessage('assistant', `Заметка "${finalTitle}" создана, но текст на файле не найден.`);
-                } else {
-                    chat.addMessage('assistant', `Файл прикреплен в заметке "${finalTitle}".`);
+                    const attachmentMarkdown = buildAttachmentMarkdown(fileData, text);
+                    finalContent = finalContent
+                        ? `${finalContent}\n\n${attachmentMarkdown}`
+                        : attachmentMarkdown;
+
+                    await saveContent(newNote.id, finalContent, finalTitle);
+                    setContent(finalContent);
+
+                    if (ocrError) {
+                        chat.addMessage('assistant', `Файл "${fileData.filename}" добавлен в "${finalTitle}", но OCR завершился с ошибкой: ${ocrError}`);
+                    } else if (isOcrSupported && text) {
+                        chat.addMessage('assistant', `Текст из "${fileData.filename}" распознан и сохранён в заметке "${finalTitle}"!`);
+                    } else if (isOcrSupported) {
+                        chat.addMessage('assistant', `Файл "${fileData.filename}" добавлен в "${finalTitle}", но текст не найден.`);
+                    } else {
+                        chat.addMessage('assistant', `Файл "${fileData.filename}" прикреплён в заметке "${finalTitle}".`);
+                    }
                 }
             } catch (e: unknown) {
                 const message = e instanceof Error ? e.message : 'Неизвестная ошибка';
@@ -146,7 +161,7 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
                 onSendMessage={(text) => void chat.sendMessage(text, ROOT_FOLDER_NAME)}
                 onSummarize={() => void handleSummarizeAction()}
                 onRecordVoice={handleChatRecordVoice}
-                onOcrFile={(file) => void handleOcrFromChat(file)}
+                onOcrFiles={(files) => void handleOcrFilesFromChat(files)}
                 isRecording={isChatRecording}
                 isVoiceLoading={isChatVoiceLoading}
                 isVoiceDisabled={isChatVoiceDisabled}

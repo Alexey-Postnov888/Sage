@@ -1,6 +1,8 @@
 import type { RefObject } from 'react';
 import { X, Bot } from 'lucide-react';
 import type { ChatMessage } from '../../types';
+import { useFileDrop } from '../../hooks/useFileDrop';
+import { FileDropOverlay } from '../common/FileDropOverlay';
 import { ChatMessagesList } from './ChatMessagesList';
 import { ChatInputBar } from './ChatInputBar';
 
@@ -11,7 +13,7 @@ interface ChatPanelProps {
     onSendMessage: (text: string) => void;
     onSummarize: () => void;
     onRecordVoice: () => void;
-    onOcrFile: (file: File) => void;
+    onOcrFiles: (files: File[]) => void;
     isRecording: boolean;
     isVoiceLoading: boolean;
     isVoiceDisabled: boolean;
@@ -27,7 +29,7 @@ export function ChatPanel({
                               onSendMessage,
                               onSummarize,
                               onRecordVoice,
-                              onOcrFile,
+                              onOcrFiles,
                               isRecording,
                               isVoiceLoading,
                               isVoiceDisabled,
@@ -35,11 +37,23 @@ export function ChatPanel({
                               isOcrLoading,
                               ocrInputRef,
                           }: ChatPanelProps) {
+    const { isDragging, dragHandlers } = useFileDrop({
+        onFilesDrop: onOcrFiles,
+        disabled: !isOpen || isOcrLoading,
+    });
+
     return (
         <div
-            className={`h-full bg-[#181818] border-l border-[#2a2a2a] transition-all duration-300 ease-in-out overflow-hidden flex flex-col shadow-2xl z-20
+            {...dragHandlers}
+            className={`relative h-full bg-[#181818] border-l border-[#2a2a2a] transition-all duration-300 ease-in-out overflow-hidden flex flex-col shadow-2xl z-20
       ${isOpen ? 'w-80' : 'w-0'}`}
         >
+            <FileDropOverlay
+                isVisible={isOpen && isDragging}
+                title="Отпустите файл в чат"
+                subtitle="Создастся новая заметка, а изображения и PDF распознаются через OCR"
+            />
+
             <div className="p-4 border-b border-[#2a2a2a] flex justify-between items-center w-80 bg-[#1e1e1e]">
                 <h3 className="text-gray-200 font-medium text-sm flex items-center gap-2">
                     <Bot size={16} className="text-gray-400" /> Ассистент
@@ -56,7 +70,7 @@ export function ChatPanel({
             <ChatInputBar
                 onSendMessage={onSendMessage}
                 onSummarize={onSummarize}
-                onOcrFile={onOcrFile}
+                onOcrFile={(file) => onOcrFiles([file])}
                 onRecordVoice={onRecordVoice}
                 isRecording={isRecording}
                 isVoiceLoading={isVoiceLoading}

@@ -41,23 +41,25 @@ export function RichEditorToolbar({
                                       isVoiceDisabled,
                                   }: RichEditorToolbarProps) {
     return (
-        <div className="flex flex-wrap justify-between items-center gap-2 pb-3 mb-4 border-b border-[#2a2a2a]">
-            <div className="flex items-center gap-1 flex-wrap">
-                <FormattingButtons editor={editor} />
-                <div className="w-px h-4 bg-[#2a2a2a] mx-1" />
-                <BlockButtons editor={editor} />
-                <div className="w-px h-4 bg-[#2a2a2a] mx-1" />
-                <HistoryButtons
-                    onUndo={onUndo}
-                    onRedo={onRedo}
-                    canUndo={canUndo}
-                    canRedo={canRedo}
-                />
-                <div className="w-px h-4 bg-[#2a2a2a] mx-1" />
-                <LayoutWidthButton
-                    isFullWidth={isFullWidth}
-                    onToggle={onToggleFullWidth}
-                />
+        <div className="@container flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[#2a2a2a]">
+            <div className="flex items-center min-w-0 overflow-x-auto custom-scrollbar">
+                <div className="flex items-center gap-1 shrink-0">
+                    <FormattingButtons editor={editor} />
+                    <div className="w-px h-4 bg-[#2a2a2a] mx-1" />
+                    <BlockButtons editor={editor} />
+                    <div className="w-px h-4 bg-[#2a2a2a] mx-1" />
+                    <HistoryButtons
+                        onUndo={onUndo}
+                        onRedo={onRedo}
+                        canUndo={canUndo}
+                        canRedo={canRedo}
+                    />
+                    <div className="w-px h-4 bg-[#2a2a2a] mx-1" />
+                    <LayoutWidthButton
+                        isFullWidth={isFullWidth}
+                        onToggle={onToggleFullWidth}
+                    />
+                </div>
             </div>
 
             <EditorActionButtons

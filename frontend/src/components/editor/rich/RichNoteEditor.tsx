@@ -1,5 +1,7 @@
 import { useRichEditor } from '../../../hooks/useRichEditor';
 import { useEditorWidth } from '../../../hooks/useEditorWidth';
+import { useFileDrop } from '../../../hooks/useFileDrop';
+import { FileDropOverlay } from '../../common/FileDropOverlay';
 import { EditorStateView } from './EditorStateView';
 import { RichEditorToolbar } from './RichEditorToolbar';
 import { RichEditorSurface } from './RichEditorSurface';
@@ -14,7 +16,7 @@ interface RichNoteEditorProps {
     canRedo: boolean;
     activeNoteId: string | null;
     isLoading: boolean;
-    onUploadFile: (file: File) => void;
+    onUploadFiles: (files: File[]) => void;
     isFileUploading: boolean;
     onRecordVoice: () => void;
     isRecording: boolean;
@@ -32,7 +34,7 @@ export function RichNoteEditor({
                                    canRedo,
                                    activeNoteId,
                                    isLoading,
-                                   onUploadFile,
+                                   onUploadFiles,
                                    isFileUploading,
                                    onRecordVoice,
                                    isRecording,
@@ -54,6 +56,11 @@ export function RichNoteEditor({
         toggleFullWidth,
     } = useEditorWidth();
 
+    const { isDragging, dragHandlers } = useFileDrop({
+        onFilesDrop: onUploadFiles,
+        disabled: isLoading || !activeNoteId || isFileUploading,
+    });
+
     if (isLoading) {
         return <EditorStateView type="loading" />;
     }
@@ -63,7 +70,12 @@ export function RichNoteEditor({
     }
 
     return (
-        <div className="flex-1 h-full p-6 bg-[#121212] overflow-hidden flex flex-col">
+        <div
+            {...dragHandlers}
+            className="flex-1 h-full p-6 bg-[#121212] overflow-hidden flex flex-col relative"
+        >
+            <FileDropOverlay isVisible={isDragging} />
+
             <RichEditorToolbar
                 editor={editor}
                 activeNoteId={activeNoteId}
@@ -74,7 +86,7 @@ export function RichNoteEditor({
                 onRedo={onRedo}
                 canUndo={canUndo}
                 canRedo={canRedo}
-                onUploadFile={onUploadFile}
+                onUploadFile={(file) => onUploadFiles([file])}
                 isFileUploading={isFileUploading}
                 onRecordVoice={onRecordVoice}
                 isRecording={isRecording}
