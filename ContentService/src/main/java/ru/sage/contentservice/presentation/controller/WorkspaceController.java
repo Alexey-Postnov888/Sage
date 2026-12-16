@@ -3,9 +3,9 @@ package ru.sage.contentservice.presentation.controller;
 import lombok.experimental.ExtensionMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+//import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import ru.sage.contentservice.data.security.AccessSecurity;
+//import ru.sage.contentservice.data.security.AccessSecurity;
 import ru.sage.contentservice.domain.usecase.WorkspaceUseCase;
 import ru.sage.contentservice.presentation.mapper.WorkspaceMapper;
 import ru.sage.contentservice.presentation.model.ProjectResponse;
@@ -24,7 +24,9 @@ public class WorkspaceController {
     private final WorkspaceUseCase workspaceUseCase;
 
     @Autowired
-    WorkspaceController(WorkspaceUseCase workspaceUseCase, AccessSecurity accessSecurity) {
+    WorkspaceController(WorkspaceUseCase workspaceUseCase
+//            , AccessSecurity accessSecurity
+    ) {
         this.workspaceUseCase = workspaceUseCase;
     }
 
@@ -35,7 +37,7 @@ public class WorkspaceController {
         return ResponseEntity.of(Optional.ofNullable(workspaces));
     }
 
-    @PreAuthorize("@accessSecurity.hasAccessToWorkspace(#workspace_id)")
+//    @PreAuthorize("@accessSecurity.hasAccessToWorkspace(#workspace_id)")
     @GetMapping("/{workspace_id}")
     public ResponseEntity<WorkspaceResponse> getWorkspaceById(@PathVariable UUID workspace_id) {
         var workspace = workspaceUseCase.getWorkspaceById(workspace_id).toPresentation();
@@ -44,13 +46,15 @@ public class WorkspaceController {
 
     //Может создать любой авторизованный
     @PostMapping("/create")
-    public ResponseEntity<WorkspaceResponse> createWorkspace(@RequestBody WorkspaceRequest workspace) {
-        var created = workspaceUseCase.createWorkspace(workspace.title()).toPresentation();
+    public ResponseEntity<WorkspaceResponse> createWorkspace(
+            @RequestBody WorkspaceRequest workspace
+    ) {
+        var created = workspaceUseCase.createWorkspace(workspace.title(), workspace.userId()).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(created));
     }
 
     //Только создатель
-    @PreAuthorize("@accessSecurity.canManageWorkspace(#workspace_id)")
+//    @PreAuthorize("@accessSecurity.canManageWorkspace(#workspace_id)")
     @PostMapping("/update/{workspace_id}")
     public ResponseEntity<WorkspaceResponse> updateWorkspace(@RequestBody WorkspaceRequest workspace, @PathVariable UUID workspace_id) {
         var updated = workspaceUseCase.updateWorkspace(workspace.title(), workspace_id).toPresentation();
@@ -64,7 +68,7 @@ public class WorkspaceController {
     }
 
     //Только создатель
-    @PreAuthorize("@accessSecurity.canManageWorkspace(#workspace_id)")
+//    @PreAuthorize("@accessSecurity.canManageWorkspace(#workspace_id)")
     @DeleteMapping("/delete/{workspace_id}")
     public ResponseEntity<UUID> deleteWorkspace(@PathVariable UUID workspace_id) {
         var id = workspaceUseCase.deleteWorkspace(workspace_id);

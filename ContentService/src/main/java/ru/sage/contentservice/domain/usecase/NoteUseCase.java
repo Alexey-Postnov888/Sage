@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface NoteUseCase {
 
-    NoteDomain createNote(UUID projectId, UUID folderId, String title, String text);
+    NoteDomain createNote(UUID projectId, UUID folderId, String userId, String title, String text);
     List<NoteDomain> getAllNotes();
     NoteDomain getNoteById(UUID id);
     NoteDomain updateNote(UUID projectId, UUID folderId, String title, String text, UUID id);

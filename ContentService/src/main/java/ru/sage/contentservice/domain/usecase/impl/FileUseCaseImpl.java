@@ -8,7 +8,7 @@ import ru.sage.contentservice.data.service.SeaweedFsService;
 import ru.sage.contentservice.domain.model.FileDomain;
 import ru.sage.contentservice.domain.repository.FileRepository;
 import ru.sage.contentservice.domain.repository.NoteRepository;
-import ru.sage.contentservice.domain.security.CurrentUserProvider;
+//import ru.sage.contentservice.domain.security.CurrentUserProvider;
 import ru.sage.contentservice.domain.usecase.FileUseCase;
 import ru.sage.contentservice.presentation.model.FileInfoResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -22,27 +22,28 @@ import java.util.UUID;
 @Service
 public class FileUseCaseImpl implements FileUseCase {
 
-    private final CurrentUserProvider userProvider;
+//    private final CurrentUserProvider userProvider;
     private final SeaweedFsService service;
     private final FileRepository fileRepository;
     private final NoteRepository noteRepository;
 
     @Autowired
-    public FileUseCaseImpl(CurrentUserProvider userProvider,
+    public FileUseCaseImpl(
+//            CurrentUserProvider userProvider,
                            SeaweedFsService service,
                            FileRepository fileRepository,
                            NoteRepository noteRepository) {
 
-        this.userProvider = userProvider;
+//        this.userProvider = userProvider;
         this.service = service;
         this.fileRepository = fileRepository;
         this.noteRepository = noteRepository;
     }
 
     @Override
-    public FileDomain uploadFile(UUID noteId, MultipartFile file) {
+    public FileDomain uploadFile(UUID noteId, String userId, MultipartFile file) {
 
-        String userId = userProvider.getCurrentUserId();
+//        String userId = userProvider.getCurrentUserId();
 
         try {
             //Достаём инфу

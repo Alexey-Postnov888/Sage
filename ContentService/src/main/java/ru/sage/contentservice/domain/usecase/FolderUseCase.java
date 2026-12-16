@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public interface FolderUseCase {
 
-    FolderDomain createFolder(UUID projectId, UUID parentId, String title);
+    FolderDomain createFolder(UUID projectId, UUID parentId, String userId, String title);
     List<FolderDomain> getAllFolders();
     FolderDomain getFolderById(UUID id);
     FolderDomain updateFolder(UUID projectId, UUID parentId, String title, UUID id);

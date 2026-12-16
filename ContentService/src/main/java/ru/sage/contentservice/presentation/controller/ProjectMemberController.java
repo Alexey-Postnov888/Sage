@@ -3,7 +3,7 @@ package ru.sage.contentservice.presentation.controller;
 import lombok.experimental.ExtensionMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+//import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ru.sage.contentservice.domain.usecase.ProjectMemberUseCase;
 import ru.sage.contentservice.presentation.mapper.ProjectMemberMapper;
@@ -24,7 +24,7 @@ public class ProjectMemberController {
     @Autowired
     ProjectMemberController(ProjectMemberUseCase projectMemberUseCase) { this.projectMemberUseCase = projectMemberUseCase; }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR', 'VIEWER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR', 'VIEWER')")
     @GetMapping("/")
     public ResponseEntity<List<ProjectMemberResponse>> getAllProjectMembers(
             @PathVariable UUID project_id
@@ -33,7 +33,7 @@ public class ProjectMemberController {
         return ResponseEntity.of(Optional.ofNullable(members));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR', 'VIEWER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR', 'VIEWER')")
     @GetMapping("/{member_id}")
     public ResponseEntity<ProjectMemberResponse> getProjectMemberById(
             @PathVariable UUID project_id,
@@ -43,7 +43,7 @@ public class ProjectMemberController {
         return ResponseEntity.of(Optional.ofNullable(member));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
     @PostMapping("/create")
     public ResponseEntity<ProjectMemberResponse> createProjectMember(
             @PathVariable UUID project_id,
@@ -54,7 +54,7 @@ public class ProjectMemberController {
     }
 
     //TODO OWNER не может снять с себя роль OWNER
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
     @PostMapping("/update")
     public ResponseEntity<ProjectMemberResponse> updateProjectMember(
             @PathVariable UUID project_id,
@@ -64,7 +64,7 @@ public class ProjectMemberController {
         return ResponseEntity.of(Optional.ofNullable(updated));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
     @DeleteMapping("/delete/{member_id}")
     public ResponseEntity<UUID> deleteProjectMember(
             @PathVariable UUID project_id,

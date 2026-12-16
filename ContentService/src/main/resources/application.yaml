@@ -33,7 +33,7 @@ spring:
       path-style-access: true
 sage:
   plugin-registry:
-    url: http://:80
+    url: http://localhost:8091
     manifest:
       spec:
         endpoint: /api/v1/commands

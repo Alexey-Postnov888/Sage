@@ -163,7 +163,7 @@ services:
     depends_on:
       - postgres_content
       - seaweedfs
-      - auth-service
+#      - auth-service
     restart: unless-stopped
 
   frontend:

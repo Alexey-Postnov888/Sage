@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+//import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import ru.sage.contentservice.domain.usecase.FileUseCase;
@@ -31,16 +31,17 @@ public class FileController {
         this.fileUseCase = fileUseCase;
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInNoteProject(#fileUploadRequest.noteId(), 'OWNER', 'EDITOR')")
+//    @PreAuthorize("@accessSecurity.hasRoleInNoteProject(#fileUploadRequest.noteId(), 'OWNER', 'EDITOR')")
     @PostMapping("/upload")
     public ResponseEntity<FileInfoResponse> upload(
-            @ModelAttribute FileUploadRequest fileUploadRequest) throws IOException {
+            @ModelAttribute FileUploadRequest fileUploadRequest
+    ) throws IOException {
 
-        FileInfoResponse file = fileUseCase.uploadFile(fileUploadRequest.noteId(), fileUploadRequest.file()).toPresentation();
+        FileInfoResponse file = fileUseCase.uploadFile(fileUploadRequest.noteId(), fileUploadRequest.userId(), fileUploadRequest.file()).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(file));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR', 'VIEWER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR', 'VIEWER')")
     @GetMapping("/download/{file_id}")
     public ResponseEntity<StreamingResponseBody> download(@PathVariable UUID file_id) {
 
@@ -56,7 +57,7 @@ public class FileController {
                 .body(body);
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR', 'VIEWER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR', 'VIEWER')")
     @GetMapping("/presigned-url/{file_id}")
     public ResponseEntity<String> getPresignedUrl(@PathVariable UUID file_id) {
 
@@ -72,7 +73,7 @@ public class FileController {
         return ResponseEntity.of(Optional.ofNullable(filesInfo));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR', 'VIEWER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR', 'VIEWER')")
     @GetMapping("/info/{file_id}")
     public ResponseEntity<FileInfoResponse> getFileInfoById(@PathVariable UUID file_id) {
         var fileInfo = fileUseCase.getFileInfoById(file_id).toPresentation();
@@ -86,7 +87,7 @@ public class FileController {
         return ResponseEntity.of(Optional.ofNullable(list));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR')")
+//    @PreAuthorize("@accessSecurity.hasRoleInFileProject(#file_id, 'OWNER', 'EDITOR')")
     @DeleteMapping("/delete/{file_id}")
     public ResponseEntity<UUID> delete(@PathVariable UUID file_id) {
 

@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ru.sage.contentservice.domain.model.ProjectMemberDomain;
 import ru.sage.contentservice.domain.repository.ProjectMemberRepository;
-import ru.sage.contentservice.domain.security.CurrentUserProvider;
+//import ru.sage.contentservice.domain.security.CurrentUserProvider;
 import ru.sage.contentservice.domain.usecase.ProjectMemberUseCase;
 
 import java.util.List;
@@ -13,13 +13,15 @@ import java.util.UUID;
 @Service
 public class ProjectMemberUseCaseImpl implements ProjectMemberUseCase {
 
-    private final CurrentUserProvider userProvider;
+//    private final CurrentUserProvider userProvider;
     private final ProjectMemberRepository repository;
 
     @Autowired
-    ProjectMemberUseCaseImpl(CurrentUserProvider userProvider, ProjectMemberRepository repository) {
+    ProjectMemberUseCaseImpl(
+//            CurrentUserProvider userProvider,
+            ProjectMemberRepository repository) {
 
-        this.userProvider = userProvider;
+//        this.userProvider = userProvider;
         this.repository = repository;
     }
 

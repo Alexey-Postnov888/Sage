@@ -3,7 +3,7 @@ package ru.sage.contentservice.presentation.controller;
 import lombok.experimental.ExtensionMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+//import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import ru.sage.contentservice.domain.usecase.ProjectUseCase;
 import ru.sage.contentservice.presentation.mapper.ProjectMapper;
@@ -28,33 +28,37 @@ public class ProjectController {
 
     //TODO сделать проверку на доступ глубже
     @GetMapping("/")
-    public ResponseEntity<List<ProjectResponse>> getAllProjects() {
-        var projects = projectUseCase.getAllProjects().toPresentation();
+    public ResponseEntity<List<ProjectResponse>> getAllProjects(
+            @RequestBody String userId
+    ) {
+        var projects = projectUseCase.getAllProjects(userId).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(projects));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR', 'VIEWER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR', 'VIEWER')")
     @GetMapping("/{project_id}")
     public ResponseEntity<ProjectResponse> getProjectById(@PathVariable UUID project_id) {
         var project = projectUseCase.getProjectById(project_id).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(project));
     }
 
-    @PreAuthorize("@accessSecurity.canManageWorkspace(#project.workspaceId())")
+//    @PreAuthorize("@accessSecurity.canManageWorkspace(#project.workspaceId())")
     @PostMapping("/create")
-    public ResponseEntity<ProjectResponse> createProject(@RequestBody ProjectRequest project) {
-        var created = projectUseCase.createProject(project.workspaceId(), project.title()).toPresentation();
+    public ResponseEntity<ProjectResponse> createProject(
+            @RequestBody ProjectRequest project
+    ) {
+        var created = projectUseCase.createProject(project.workspaceId(), project.userId(), project.title()).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(created));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER', 'EDITOR')")
     @PostMapping("/update/{project_id}")
     public ResponseEntity<ProjectResponse> updateProject(@RequestBody ProjectRequest project, @PathVariable UUID project_id) {
         var updated = projectUseCase.updateProject(project.workspaceId(), project.title(), project_id).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(updated));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
     @PostMapping("/update-owner/{project_id}")
     public ResponseEntity<ProjectResponse> changeProjectOwner(
             @RequestBody ProjectOwnerChangeRequest project,
@@ -64,7 +68,7 @@ public class ProjectController {
         return ResponseEntity.of(Optional.ofNullable(updated));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER') && @accessSecurity.canManageWorkspace(#project.workspaceId())")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER') && @accessSecurity.canManageWorkspace(#project.workspaceId())")
     @PostMapping("/update-workspace/{project_id}")
     public ResponseEntity<ProjectResponse> changeProjectWorkspace(
             @RequestBody ProjectRequest project,
@@ -74,7 +78,7 @@ public class ProjectController {
         return ResponseEntity.of(Optional.ofNullable(updated));
     }
 
-    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
+//    @PreAuthorize("@accessSecurity.hasRoleInProject(#project_id, 'OWNER')")
     @DeleteMapping("/delete/{project_id}")
     public ResponseEntity<UUID> deleteProject(@PathVariable UUID project_id) {
 

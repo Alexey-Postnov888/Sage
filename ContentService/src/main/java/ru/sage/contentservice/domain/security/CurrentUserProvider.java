@@ -1,5 +1,5 @@
-package ru.sage.contentservice.domain.security;
-
-public interface CurrentUserProvider {
-    String getCurrentUserId();
-}
+//package ru.sage.contentservice.domain.security;
+//
+//public interface CurrentUserProvider {
+//    String getCurrentUserId();
+//}
