@@ -21,6 +21,15 @@ services:
       - postgres-registry
     restart: unless-stopped
 
+  postgres-command:
+    image: postgres:18
+    env_file: CommandService/env/.env
+    ports:
+      - "5456:5432"
+    volumes:
+      - postgres_command_data:/var/lib/postgresql
+    restart: unless-stopped
+
   summary-service:
     build: ./SummaryService
     ports:
@@ -134,6 +143,7 @@ services:
 
 volumes:
   postgres_registry_data:
+  postgres_command_data:
   ocr_data:
   content_data:
   seaweedfs-data:
