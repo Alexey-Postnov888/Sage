@@ -3,22 +3,28 @@ import { Sidebar } from './Sidebar';
 import { ContextMenu, type MenuItem } from '../common/ContextMenu';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { useNotes } from '../../hooks/useNotes';
-import { ROOT_FOLDER_NAME } from '../../api/constants';
 import type { SplitDirection } from '../../utils/layoutTree';
 import type { MenuContext } from '../../types';
+import type { SidebarCreatingItem } from './FolderTreeItem';
 
 export interface SidebarContainerHandle {
-    startCreateNote: (folder?: string) => void;
+    startCreateNote: (folderId?: string | null) => void;
 }
 
 interface SidebarContainerProps {
     notesState: ReturnType<typeof useNotes>;
     onOpenNote: (noteId: string, options?: { newTab?: boolean }) => void;
     onOpenNoteInSplit: (noteId: string, direction: SplitDirection) => void;
-    onChatVoiceStart: (folder?: string) => void;
+    onChatVoiceStart: (folderId?: string | null) => void;
     onSummarize: () => void;
     onOcr: () => void;
 }
+
+type PendingDeletion =
+    | { type: 'workspace'; id: string; title: string }
+    | { type: 'project'; id: string; title: string }
+    | { type: 'folder'; id: string; title: string }
+    | null;
 
 export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContainerProps>(
     function SidebarContainer(
@@ -26,16 +32,40 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
         ref
     ) {
         const {
-            notes, folders, activeNoteId, isLoading, createNote, deleteNote,
-            moveNote, createFolder, renameNote, renameFolder, deleteFolder,
+            workspaces,
+            workspaceProjects,
+            folders,
+            projectFolders,
+            notes,
+            projectNotes,
+            activeWorkspaceId,
+            activeProjectId,
+            defaultFolderId,
+            activeNoteId,
+            isLoading,
+            selectWorkspace,
+            selectProject,
+            createWorkspace,
+            renameWorkspace,
+            deleteWorkspace,
+            createProject,
+            renameProject,
+            deleteProject,
+            createFolder,
+            renameFolder,
+            moveFolder,
+            deleteFolder,
+            createNote,
+            deleteNote,
+            moveNote,
+            renameNote,
         } = notesState;
 
         const [menuContext, setMenuContext] = useState<MenuContext | null>(null);
-        const [isCreatingFolder, setIsCreatingFolder] = useState(false);
-        const [isCreatingNote, setIsCreatingNote] = useState<{ folder: string } | null>(null);
+        const [creatingItem, setCreatingItem] = useState<SidebarCreatingItem>(null);
         const [renamingNoteId, setRenamingNoteId] = useState<string | null>(null);
-        const [renamingFolderName, setRenamingFolderName] = useState<string | null>(null);
-        const [folderToDelete, setFolderToDelete] = useState<string | null>(null);
+        const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
+        const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion>(null);
 
         const handleContextMenu = (e: React.MouseEvent, context?: MenuContext) => {
             e.preventDefault();
@@ -58,12 +88,23 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             };
         }, []);
 
-        const handleStartCreateNote = (folder: string = ROOT_FOLDER_NAME) => {
+        const handleStartCreateNote = (folderId?: string | null) => {
+            const targetFolderId = folderId ?? defaultFolderId;
+            if (!targetFolderId) return;
+
             setMenuContext(null);
-            setIsCreatingFolder(false);
             setRenamingNoteId(null);
-            setRenamingFolderName(null);
-            setIsCreatingNote({ folder });
+            setRenamingFolderId(null);
+            setCreatingItem({ type: 'note', parentFolderId: targetFolderId });
+        };
+
+        const handleStartCreateFolder = (parentFolderId: string | null = null) => {
+            if (!activeProjectId) return;
+
+            setMenuContext(null);
+            setRenamingNoteId(null);
+            setRenamingFolderId(null);
+            setCreatingItem({ type: 'folder', parentFolderId });
         };
 
         useImperativeHandle(ref, () => ({
@@ -71,35 +112,60 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
         }));
 
         const handleStartRenameNote = (id: string) => {
-            setRenamingFolderName(null);
+            setRenamingFolderId(null);
             setRenamingNoteId(id);
         };
 
-        const handleStartRenameFolder = (name: string) => {
+        const handleStartRenameFolder = (id: string) => {
             setRenamingNoteId(null);
-            setRenamingFolderName(name);
+            setRenamingFolderId(id);
         };
 
-        const handleSaveNewNote = async (title: string, folder: string) => {
-            setIsCreatingNote(null);
-            const created = await createNote(title, folder, '', { select: false });
+        const handleSaveNewNote = async (title: string, folderId: string) => {
+            setCreatingItem(null);
+            const created = await createNote(title, folderId, '', { select: false });
             if (created) {
                 onOpenNote(created.id);
             }
+        };
+
+        const handleSaveNewFolder = async (title: string, parentId: string | null) => {
+            setCreatingItem(null);
+            await createFolder(title, parentId);
         };
 
         const getMenuItems = (): MenuItem[] => {
             if (!menuContext) return [];
 
             if (menuContext.type === 'global') {
-                return [
-                    { label: 'Создать заметку', shortcut: 'Alt+N', onClick: () => handleStartCreateNote(ROOT_FOLDER_NAME) },
-                    { label: 'Создать папку', onClick: () => setIsCreatingFolder(true) },
-                    { label: 'Голосовая заметка', onClick: () => onChatVoiceStart(ROOT_FOLDER_NAME) },
-                    { label: '---', onClick: () => {} },
+                const items: MenuItem[] = [];
+                if (defaultFolderId) {
+                    items.push({
+                        label: 'Создать заметку',
+                        shortcut: 'Alt+N',
+                        onClick: () => handleStartCreateNote(defaultFolderId),
+                    });
+                }
+                if (activeProjectId) {
+                    items.push({
+                        label: 'Создать папку',
+                        onClick: () => handleStartCreateFolder(null),
+                    });
+                }
+                if (defaultFolderId) {
+                    items.push({
+                        label: 'Голосовая заметка',
+                        onClick: () => onChatVoiceStart(defaultFolderId),
+                    });
+                }
+                if (items.length > 0) {
+                    items.push({ label: '---', onClick: () => {} });
+                }
+                items.push(
                     { label: 'Суммаризировать', shortcut: 'Alt+S', onClick: onSummarize },
-                    { label: 'Распознать (OCR)', shortcut: 'Alt+O', onClick: onOcr },
-                ];
+                    { label: 'Распознать (OCR)', shortcut: 'Alt+O', onClick: onOcr }
+                );
+                return items;
             }
 
             if (menuContext.type === 'note') {
@@ -107,67 +173,162 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                 if (!note) return [];
                 return [
                     { label: 'Открыть', onClick: () => onOpenNote(note.id) },
-                    { label: 'Открыть в новой вкладке', shortcut: 'Ctrl+Клик', onClick: () => onOpenNote(note.id, { newTab: true }) },
+                    {
+                        label: 'Открыть в новой вкладке',
+                        shortcut: 'Ctrl+Клик',
+                        onClick: () => onOpenNote(note.id, { newTab: true }),
+                    },
                     { label: 'Открыть справа', onClick: () => onOpenNoteInSplit(note.id, 'row') },
                     { label: 'Открыть снизу', onClick: () => onOpenNoteInSplit(note.id, 'column') },
                     { label: '---', onClick: () => {} },
                     { label: 'Переименовать', onClick: () => handleStartRenameNote(note.id) },
                     { label: '---', onClick: () => {} },
-                    { label: 'Удалить', shortcut: 'Del', onClick: () => void deleteNote(note.id), danger: true },
+                    {
+                        label: 'Удалить',
+                        shortcut: 'Del',
+                        onClick: () => void deleteNote(note.id),
+                        danger: true,
+                    },
                 ];
             }
 
             if (menuContext.type === 'folder') {
+                const folder = folders.find((f) => f.id === menuContext.id);
+                if (!folder) return [];
                 return [
-                    { label: 'Создать заметку', shortcut: 'Alt+N', onClick: () => handleStartCreateNote(menuContext.name) },
-                    { label: 'Голосовая заметка', onClick: () => onChatVoiceStart(menuContext.name) },
-                    { label: 'Переименовать', onClick: () => handleStartRenameFolder(menuContext.name) },
+                    {
+                        label: 'Создать заметку',
+                        shortcut: 'Alt+N',
+                        onClick: () => handleStartCreateNote(folder.id),
+                    },
+                    {
+                        label: 'Создать подпапку',
+                        onClick: () => handleStartCreateFolder(folder.id),
+                    },
+                    {
+                        label: 'Голосовая заметка',
+                        onClick: () => onChatVoiceStart(folder.id),
+                    },
+                    {
+                        label: 'Переименовать',
+                        onClick: () => handleStartRenameFolder(folder.id),
+                    },
                     { label: '---', onClick: () => {} },
-                    { label: 'Удалить папку', onClick: () => setFolderToDelete(menuContext.name), danger: true },
+                    {
+                        label: 'Удалить папку',
+                        onClick: () =>
+                            setPendingDeletion({
+                                type: 'folder',
+                                id: folder.id,
+                                title: folder.title,
+                            }),
+                        danger: true,
+                    },
                 ];
             }
+
             return [];
+        };
+
+        const deleteModalTitle =
+            pendingDeletion?.type === 'workspace'
+                ? 'Удаление воркспейса'
+                : pendingDeletion?.type === 'project'
+                    ? 'Удаление проекта'
+                    : 'Удаление папки';
+
+        const deleteModalMessage =
+            pendingDeletion?.type === 'workspace'
+                ? `Вы уверены, что хотите удалить воркспейс "${pendingDeletion.title}"?`
+                : pendingDeletion?.type === 'project'
+                    ? `Вы уверены, что хотите удалить проект "${pendingDeletion.title}"?`
+                    : `Вы уверены, что хотите удалить папку "${pendingDeletion?.title}"?`;
+
+        const handleConfirmDelete = () => {
+            if (!pendingDeletion) return;
+
+            if (pendingDeletion.type === 'workspace') {
+                void deleteWorkspace(pendingDeletion.id);
+            } else if (pendingDeletion.type === 'project') {
+                void deleteProject(pendingDeletion.id);
+            } else if (pendingDeletion.type === 'folder') {
+                void deleteFolder(pendingDeletion.id);
+            }
+
+            setPendingDeletion(null);
         };
 
         return (
             <div onContextMenu={(e) => handleContextMenu(e)}>
                 <Sidebar
-                    notes={notes}
-                    folders={folders}
+                    workspaces={workspaces}
+                    projects={workspaceProjects}
+                    projectFolders={projectFolders}
+                    projectNotes={projectNotes}
+                    allNotes={notes}
+                    allFolders={folders}
+                    activeWorkspaceId={activeWorkspaceId}
+                    activeProjectId={activeProjectId}
+                    defaultFolderId={defaultFolderId}
                     activeNoteId={activeNoteId}
                     isLoading={isLoading}
-                    isCreatingFolder={isCreatingFolder}
-                    isCreatingNote={isCreatingNote}
+                    creatingItem={creatingItem}
                     renamingNoteId={renamingNoteId}
-                    renamingFolderName={renamingFolderName}
+                    renamingFolderId={renamingFolderId}
+                    onSelectWorkspace={selectWorkspace}
+                    onCreateWorkspace={async (title) => {
+                        await createWorkspace(title);
+                    }}
+                    onRenameWorkspace={async (id, title) => {
+                        await renameWorkspace(id, title);
+                    }}
+                    onRequestDeleteWorkspace={(item) =>
+                        setPendingDeletion({ type: 'workspace', id: item.id, title: item.title })
+                    }
+                    onSelectProject={selectProject}
+                    onCreateProject={async (title) => {
+                        await createProject(title);
+                    }}
+                    onRenameProject={async (id, title) => {
+                        await renameProject(id, title);
+                    }}
+                    onRequestDeleteProject={(item) =>
+                        setPendingDeletion({ type: 'project', id: item.id, title: item.title })
+                    }
                     onStartCreateNote={handleStartCreateNote}
-                    onCreateFolder={() => setIsCreatingFolder(true)}
-                    onSaveNewFolder={(name) => { void createFolder(name); setIsCreatingFolder(false); }}
-                    onCancelCreateFolder={() => setIsCreatingFolder(false)}
-                    onSaveNewNote={(title, folder) => void handleSaveNewNote(title, folder)}
-                    onCancelCreateNote={() => setIsCreatingNote(null)}
+                    onStartCreateFolder={handleStartCreateFolder}
+                    onSaveNewFolder={(title, parentId) => void handleSaveNewFolder(title, parentId)}
+                    onSaveNewNote={(title, folderId) => void handleSaveNewNote(title, folderId)}
+                    onCancelCreate={() => setCreatingItem(null)}
                     onSelectNote={(note, newTab) => onOpenNote(note.id, { newTab })}
-                    onMoveNote={(noteId, targetFolder) => void moveNote(noteId, targetFolder)}
+                    onMoveNote={(noteId, targetFolderId) => void moveNote(noteId, targetFolderId)}
+                    onMoveFolder={(folderId, targetParentId) =>
+                        void moveFolder(folderId, targetParentId)
+                    }
                     onStartRenameNote={handleStartRenameNote}
                     onCancelRenameNote={() => setRenamingNoteId(null)}
-                    onRenameNote={renameNote}
+                    onRenameNote={(id, newTitle) => void renameNote(id, newTitle)}
                     onStartRenameFolder={handleStartRenameFolder}
-                    onCancelRenameFolder={() => setRenamingFolderName(null)}
-                    onRenameFolder={renameFolder}
+                    onCancelRenameFolder={() => setRenamingFolderId(null)}
+                    onRenameFolder={(id, newTitle) => void renameFolder(id, newTitle)}
                     onContextMenu={handleContextMenu}
                 />
 
-                {menuContext && <ContextMenu x={menuContext.x} y={menuContext.y} items={getMenuItems()} onClose={closeMenu} />}
+                {menuContext && (
+                    <ContextMenu
+                        x={menuContext.x}
+                        y={menuContext.y}
+                        items={getMenuItems()}
+                        onClose={closeMenu}
+                    />
+                )}
 
                 <ConfirmModal
-                    isOpen={!!folderToDelete}
-                    title="Удаление папки"
-                    message={`Вы уверены, что хотите удалить папку "${folderToDelete}"?`}
-                    onConfirm={() => {
-                        if (folderToDelete) void deleteFolder(folderToDelete);
-                        setFolderToDelete(null);
-                    }}
-                    onCancel={() => setFolderToDelete(null)}
+                    isOpen={!!pendingDeletion}
+                    title={deleteModalTitle}
+                    message={deleteModalMessage}
+                    onConfirm={handleConfirmDelete}
+                    onCancel={() => setPendingDeletion(null)}
                 />
             </div>
         );

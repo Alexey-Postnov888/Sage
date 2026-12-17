@@ -179,7 +179,7 @@ export function EditorPane({
                 {note && noteId ? (
                     <>
                         <PaneHeader
-                            folder={note.folder}
+                            folder={notesState.getNoteBreadcrumb(note)}
                             title={note.title}
                             isPaneActive={isPaneActive}
                             onRename={(newTitle) => void notesState.renameNote(noteId, newTitle)}
@@ -206,7 +206,7 @@ export function EditorPane({
                     </>
                 ) : (
                     <EmptyTabView
-                        notes={notesState.notes}
+                        notes={notesState.projectNotes.length > 0 ? notesState.projectNotes : notesState.notes}
                         onSelectNote={(selectedId) => onOpenNoteInPane(selectedId)}
                         onCreateNote={onCreateNoteInPane}
                     />

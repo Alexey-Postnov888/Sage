@@ -5,7 +5,6 @@ import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { useAssistant } from '../../hooks/useAssistant';
 import { useNotes } from '../../hooks/useNotes';
 import { useOcr, buildAttachmentMarkdown } from '../../hooks/useOcr';
-import { ROOT_FOLDER_NAME } from '../../api/constants';
 
 export interface ChatContainerHandle {
     triggerSummarize: () => void;
@@ -18,17 +17,17 @@ interface ChatContainerProps {
     notesState: ReturnType<typeof useNotes>;
     voice: ReturnType<typeof useVoiceRecorder>;
     chat: ReturnType<typeof useChat>;
-    voiceFolder: string;
-    onResetVoiceFolder: () => void;
+    voiceFolderId: string | null;
+    onResetVoiceFolderId: () => void;
     onOpenNote: (noteId: string) => void;
 }
 
 export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>(
     function ChatContainer(
-        { isOpen, onClose, notesState, voice, chat, voiceFolder, onResetVoiceFolder, onOpenNote },
+        { isOpen, onClose, notesState, voice, chat, voiceFolderId, onResetVoiceFolderId, onOpenNote },
         ref
     ) {
-        const { notes, createNote, saveContent } = notesState;
+        const { notes, defaultFolderId, createNote, saveContent } = notesState;
         const { summarizeText, isSummarizing } = useAssistant();
         const { isOcrLoading, uploadAndRecognize } = useOcr();
         const [isCreatingOcrNote, setIsCreatingOcrNote] = useState(false);
@@ -72,21 +71,21 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
 
             try {
                 if (!isChatRecording) {
-                    onResetVoiceFolder();
+                    onResetVoiceFolderId();
                     await voice.startRecording('chat');
                 } else {
                     const text = await voice.stopAndRecognize();
-                    const targetFolder = voiceFolder;
-                    onResetVoiceFolder();
+                    const targetFolderId = voiceFolderId ?? defaultFolderId ?? '';
+                    onResetVoiceFolderId();
 
                     if (text.trim()) {
-                        await chat.sendMessage(text.trim(), targetFolder);
+                        await chat.sendMessage(text.trim(), targetFolderId);
                     } else {
                         chat.addMessage('assistant', 'Речь не распознана или запись слишком короткая.');
                     }
                 }
             } catch (e: unknown) {
-                onResetVoiceFolder();
+                onResetVoiceFolderId();
                 const message = e instanceof Error ? e.message : 'Ошибка записи голоса.';
                 chat.addMessage('assistant', message);
             }
@@ -113,7 +112,7 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
                     counter++;
                 }
 
-                const newNote = await createNote(finalTitle, ROOT_FOLDER_NAME, '', { select: false });
+                const newNote = await createNote(finalTitle, defaultFolderId, '', { select: false });
                 if (!newNote) {
                     chat.addMessage('assistant', 'Ошибка: не удалось создать заметку.');
                     return;
@@ -160,7 +159,7 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
                 isOpen={isOpen}
                 onClose={onClose}
                 messages={chat.messages}
-                onSendMessage={(text) => void chat.sendMessage(text, ROOT_FOLDER_NAME)}
+                onSendMessage={(text) => void chat.sendMessage(text, defaultFolderId ?? '')}
                 onSummarize={() => void handleSummarizeAction()}
                 onRecordVoice={handleChatRecordVoice}
                 onOcrFiles={(files) => void handleOcrFilesFromChat(files)}

@@ -40,7 +40,9 @@ export function PaneHeader({ folder, title, isPaneActive, onRename }: PaneHeader
     return (
         <div className="h-9 px-5 bg-[#121212] border-b border-[#222] flex items-center gap-1.5 text-xs shrink-0 min-w-0">
             <Folder size={12} className="text-gray-600 shrink-0" />
-            <span className="text-gray-500 truncate max-w-[140px] shrink-0">{folder}</span>
+            <span className="text-gray-500 truncate max-w-[260px] shrink-0" title={folder}>
+                {folder}
+            </span>
             <span className="text-gray-600 shrink-0">/</span>
 
             {isEditing ? (

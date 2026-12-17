@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { ROOT_FOLDER_NAME } from '../../api/constants';
 import { useNotes } from '../../hooks/useNotes';
 import { useSplitLayout } from '../../hooks/useSplitLayout';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
@@ -81,7 +80,7 @@ export function WorkspaceContainer({
             counter++;
         }
 
-        const created = await notesState.createNote(finalTitle, ROOT_FOLDER_NAME, '', {
+        const created = await notesState.createNote(finalTitle, notesState.defaultFolderId, '', {
             select: false,
         });
         if (created) {

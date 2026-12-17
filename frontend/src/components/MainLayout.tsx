@@ -9,12 +9,11 @@ import { useSplitLayout } from '../hooks/useSplitLayout';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { useHotkeys } from '../hooks/useHotkeys';
-import { ROOT_FOLDER_NAME } from '../api/constants';
 import type { Note } from '../types';
 
 export function MainLayout() {
     const [isChatOpen, setIsChatOpen] = useState(false);
-    const [voiceChatFolder, setVoiceChatFolder] = useState<string>(ROOT_FOLDER_NAME);
+    const [voiceFolderId, setVoiceFolderId] = useState<string | null>(null);
     const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
 
     const sidebarRef = useRef<SidebarContainerHandle>(null);
@@ -32,7 +31,6 @@ export function MainLayout() {
         },
     });
 
-    // Синхронизируем активную заметку (для сайдбара, суммаризации и хоткеев) с активной панелью
     useEffect(() => {
         if (!splitLayout.isReady) return;
         if (splitLayout.activeNoteId !== notesState.activeNoteId) {
@@ -46,8 +44,10 @@ export function MainLayout() {
     ]);
 
     const chat = useChat({
-        onCreateNoteFromChat: async (title, text, folder) => {
-            const created = await notesState.createNote(title, folder, text, { select: false });
+        onCreateNoteFromChat: async (title, text, folderId) => {
+            const created = await notesState.createNote(title, folderId || null, text, {
+                select: false,
+            });
             if (created) {
                 splitLayout.openNoteInActivePane(created.id, { newTab: true });
                 return true;
@@ -69,8 +69,9 @@ export function MainLayout() {
     useHotkeys(
         {
             onCreateNote: () => {
-                const targetFolder = notesState.activeNote?.folder || ROOT_FOLDER_NAME;
-                sidebarRef.current?.startCreateNote(targetFolder);
+                const targetFolderId =
+                    notesState.activeNote?.folderId ?? notesState.defaultFolderId;
+                sidebarRef.current?.startCreateNote(targetFolderId);
             },
             onDeleteNote: () => {
                 if (notesState.activeNote) {
@@ -92,16 +93,16 @@ export function MainLayout() {
         return () => window.clearTimeout(timer);
     }, [notesState.error]);
 
-    const handleChatVoiceStart = async (folder: string = ROOT_FOLDER_NAME) => {
+    const handleChatVoiceStart = async (folderId: string | null = null) => {
         setIsChatOpen(true);
 
         if (voice.activeTarget !== null) return;
 
-        setVoiceChatFolder(folder);
+        setVoiceFolderId(folderId ?? notesState.defaultFolderId);
         try {
             await voice.startRecording('chat');
         } catch (e) {
-            setVoiceChatFolder(ROOT_FOLDER_NAME);
+            setVoiceFolderId(null);
             const message = e instanceof Error ? e.message : 'Ошибка записи голоса.';
             chat.addMessage('assistant', message);
         }
@@ -114,7 +115,7 @@ export function MainLayout() {
                 notesState={notesState}
                 onOpenNote={splitLayout.openNoteInActivePane}
                 onOpenNoteInSplit={splitLayout.openNoteInSplit}
-                onChatVoiceStart={handleChatVoiceStart}
+                onChatVoiceStart={(folderId) => void handleChatVoiceStart(folderId)}
                 onSummarize={handleTriggerSummarize}
                 onOcr={handleTriggerOcr}
             />
@@ -135,8 +136,8 @@ export function MainLayout() {
                 notesState={notesState}
                 voice={voice}
                 chat={chat}
-                voiceFolder={voiceChatFolder}
-                onResetVoiceFolder={() => setVoiceChatFolder(ROOT_FOLDER_NAME)}
+                voiceFolderId={voiceFolderId}
+                onResetVoiceFolderId={() => setVoiceFolderId(null)}
                 onOpenNote={(noteId) => splitLayout.openNoteInActivePane(noteId, { newTab: true })}
             />
 
