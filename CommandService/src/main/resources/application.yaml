@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: CommandService
+
+  datasource:
+    url: ${DB_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  web:
+    error:
+      include-message: always
+sage:
+  command-service:
+    registry:
+      base-url: ${REGISTRY_SERVICE_HOST}
+server:
+  port: ${PORT}

@@ -18,6 +18,8 @@ public class NoteEntity {
 
     public static final Field<UUID> projectId = DSL.field("project_id", UUID.class);
 
+    public static final Field<UUID> folderId = DSL.field("folder_id", UUID.class);
+
     public static final Field<String> title = DSL.field("title", String.class);
 
     public static final Field<String> text = DSL.field("text", String.class);
@@ -25,4 +27,6 @@ public class NoteEntity {
     public static final Field<LocalDateTime> createdAt = DSL.field("created_at", LocalDateTime.class);
 
     public static final Field<LocalDateTime> updatedAt = DSL.field("updated_at", LocalDateTime.class);
+
+    public static final Field<?>[] FIELDS = {id, userId, projectId, folderId, title, text, createdAt, updatedAt};
 }

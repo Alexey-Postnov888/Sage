@@ -31,7 +31,8 @@ class PluginsController(
     ): PluginInstanceResponse {
         val host = request.remoteAddr
         // TODO проверить, может быть port переедет в манифест
-        val port = request.remotePort
+//        val port = request.remotePort
+        val port = 8080
         val scheme = request.scheme
         val endpoint = "$scheme://$host:$port${manifest.spec.endpoint}"
 

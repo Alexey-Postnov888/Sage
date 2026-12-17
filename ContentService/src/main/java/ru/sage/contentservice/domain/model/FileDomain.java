@@ -5,12 +5,12 @@ import java.util.UUID;
 
 public record FileDomain(
         UUID id,
+        String userId,
         UUID noteId,
         String fid,
         String filename,
         String bucket,
         String key,
-        String url,
         String extension,
         String mimeType,
         Long size,

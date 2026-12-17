@@ -16,4 +16,4 @@ spring:
       include-message: always
 
 server:
-  port: 8080
+  port: ${PORT}

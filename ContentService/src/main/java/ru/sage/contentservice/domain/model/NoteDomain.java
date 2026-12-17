@@ -8,6 +8,7 @@ public record NoteDomain(
         UUID id,
         String userId,
         UUID projectId,
+        UUID folderId,
         String title,
         String text,
         LocalDateTime createdAt,

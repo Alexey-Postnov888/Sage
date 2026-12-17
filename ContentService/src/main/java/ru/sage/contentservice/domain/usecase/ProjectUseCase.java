@@ -7,9 +7,11 @@ import java.util.UUID;
 
 public interface ProjectUseCase {
 
-    int createProject(String userId, UUID workspaceId, String title);
-    List<ProjectDomain> getAllProjects();
+    ProjectDomain createProject(UUID workspaceId, String userId, String title);
+    List<ProjectDomain> getAllProjects(String userId);
     ProjectDomain getProjectById(UUID id);
-    int updateProject(String userId, UUID workspaceId, String title, UUID id);
-    int deleteProject(UUID id);
+    ProjectDomain updateProject(UUID workspaceId, String title, UUID id);
+    ProjectDomain changeProjectOwner(String userId, UUID id);
+    ProjectDomain changeProjectWorkspace(UUID workspaceId, UUID id);
+    UUID deleteProject(UUID id);
 }

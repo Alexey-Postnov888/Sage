@@ -21,6 +21,29 @@ services:
       - postgres-registry
     restart: unless-stopped
 
+  postgres-command:
+    image: postgres:18
+    env_file: CommandService/env/.env
+    ports:
+      - "5456:5432"
+    volumes:
+      - postgres_command_data:/var/lib/postgresql
+    restart: unless-stopped
+
+  command-service:
+    build: ./CommandService
+    ports:
+      - "8088:8080"
+    env_file:
+      - CommandService/env/.env.docker
+      - CommandService/env/.env
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+    depends_on:
+      - postgres-command
+      - registry-service
+    restart: unless-stopped
+
   summary-service:
     build: ./SummaryService
     ports:
@@ -37,6 +60,46 @@ services:
       - "8086:8000"
     volumes:
       - ./whisper_cache:/root/.cache/huggingface/hub
+      
+  postgres_keycloak:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - kc_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: ${KC_DB}
+      KC_DB_URL_HOST: ${KC_DB_URL_HOST}
+      KC_DB_URL_DATABASE: ${KC_DB_URL_DATABASE}
+      KC_DB_USERNAME: ${KC_DB_USERNAME}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+    command: start-dev
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres_keycloak
+    restart: unless-stopped
+
+  auth-service:
+    build: ./AuthService
+    environment:
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      REALM: ${REALM}
+      CLIENT_ID: ${CLIENT_ID}
+      CLIENT_SECRET: ${CLIENT_SECRET}
+    ports:
+      - "8082:8080"
+      - "9092:9090"
+    depends_on:
+      - keycloak
     restart: unless-stopped
 
   postgres_ocr:
@@ -113,12 +176,19 @@ services:
       AWS_REGION: ${AWS_REGION}
       S3_BUCKET: ${S3_BUCKET}
       S3_ENDPOINT: ${S3_ENDPOINT}
+
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE}
+
+      REGISTRY_SERVICE_HOST: ${REGISTRY_SERVICE_HOST}
     ports:
       - "8087:8080"
       - "9097:9090"
     depends_on:
       - postgres_content
       - seaweedfs
+#      - auth-service
     restart: unless-stopped
 
   frontend:
@@ -134,6 +204,8 @@ services:
 
 volumes:
   postgres_registry_data:
+  postgres_command_data:
   ocr_data:
   content_data:
   seaweedfs-data:
+  kc_data:

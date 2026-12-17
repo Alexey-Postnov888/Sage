@@ -13,6 +13,8 @@ public class FileEntity {
 
     public static final Field<UUID> id = DSL.field("id", UUID.class);
 
+    public static final Field<String> userId = DSL.field("user_id", String.class);
+
     public static final Field<UUID> noteId = DSL.field("note_id", UUID.class);
 
     public static final Field<String> fid = DSL.field("fid", String.class);
@@ -23,8 +25,6 @@ public class FileEntity {
 
     public static final Field<String> key = DSL.field("key", String.class);
 
-    public static final Field<String> url = DSL.field("url", String.class);
-
     public static final Field<String> extension = DSL.field("extension", String.class);
 
     public static final Field<String> mimeType = DSL.field("mime_type", String.class);
@@ -34,4 +34,6 @@ public class FileEntity {
     public static final Field<LocalDateTime> createdAt = DSL.field("created_at", LocalDateTime.class);
 
     public static final Field<LocalDateTime> updatedAt = DSL.field("updated_at", LocalDateTime.class);
+
+    public static final Field<?>[] FIELDS = {id, userId, noteId, fid, filename, bucket, key, extension, mimeType, size, createdAt, updatedAt};
 }

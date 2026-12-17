@@ -9,7 +9,8 @@ public interface NoteRepository {
 
     List<NoteDomain> getAllNotes();
     NoteDomain getNoteById(UUID id);
-    int createNote(String userId, UUID projectId, String title, String text);
-    int updateNote(String userId, UUID projectId, String title, String text, UUID id);
-    int deleteNote(UUID id);
+    NoteDomain createNote(String userId, UUID projectId, UUID folderId, String title, String text);
+    NoteDomain updateNote(UUID projectId, UUID folderId, String title, String text, UUID id);
+    NoteDomain changeNoteOwner(String userId, UUID id);
+    UUID deleteNote(UUID id);
 }
