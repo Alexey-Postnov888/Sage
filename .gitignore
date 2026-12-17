@@ -9,3 +9,5 @@ AIGateway/__pycache__
 AIService/__pycache__
 ContentService/__pycache__
 /whisper_cache/
+RegistryService/env/.env.docker
+RegistryService/env/.env.local
