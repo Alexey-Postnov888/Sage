@@ -28,8 +28,8 @@ public class FolderController {
 
     //TODO сделать проверку на доступ глубже
     @GetMapping("/")
-    public ResponseEntity<List<FolderResponse>> getAllFolders() {
-        var folders = folderUseCase.getAllFolders().toPresentation();
+    public ResponseEntity<List<FolderResponse>> getAllFolders(@RequestParam String userId) {
+        var folders = folderUseCase.getAllFolders(userId).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(folders));
     }
 

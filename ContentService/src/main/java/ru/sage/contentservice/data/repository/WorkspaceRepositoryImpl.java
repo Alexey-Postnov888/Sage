@@ -3,6 +3,7 @@ package ru.sage.contentservice.data.repository;
 import org.jooq.DSLContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
+import ru.sage.contentservice.data.model.db.FolderEntity;
 import ru.sage.contentservice.data.model.db.ProjectEntity;
 import ru.sage.contentservice.data.model.db.WorkspaceEntity;
 import ru.sage.contentservice.domain.model.ProjectDomain;
@@ -21,8 +22,9 @@ public class WorkspaceRepositoryImpl implements WorkspaceRepository {
     WorkspaceRepositoryImpl(DSLContext dslContext) { this.dslContext = dslContext; }
 
     @Override
-    public List<WorkspaceDomain> getAllWorkspaces() {
+    public List<WorkspaceDomain> getAllWorkspaces(String userId) {
         return dslContext.select().from(WorkspaceEntity.TABLE)
+                .where(WorkspaceEntity.userId.eq(userId))
                 .fetchInto(WorkspaceDomain.class);
     }
 

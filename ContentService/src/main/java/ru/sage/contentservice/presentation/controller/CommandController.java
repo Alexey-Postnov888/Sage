@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.*;
 import ru.sage.contentservice.domain.usecase.CommandUseCase;
 import ru.sage.contentservice.presentation.model.CommandRequest;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/v1/commands")
 public class CommandController {
@@ -32,8 +34,296 @@ public class CommandController {
                 );
                 break;
 
+            case "get.all.workspaces":
+                commandExecutor.execute(() ->
+                        commandUseCase.getAllWorkspaces(
+                                request.executionId()
+                        )
+                );
+                break;
+
+            case "get.workspace.by.id":
+                commandExecutor.execute(() ->
+                        commandUseCase.getWorkspaceById(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "update.workspace":
+                commandExecutor.execute(() ->
+                        commandUseCase.updateWorkspace(
+                                request.executionId(),
+                                request.payload().get("title").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "change.workspace.owner":
+                commandExecutor.execute(() ->
+                        commandUseCase.changeWorkspaceOwner(
+                                request.executionId(),
+                                request.payload().get("userId").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "delete.workspace":
+                commandExecutor.execute(() ->
+                        commandUseCase.deleteWorkspace(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "create.project":
+                commandExecutor.execute(() ->
+                        commandUseCase.createProject(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("workspaceId").asText()),
+                                request.payload().get("userId").asString(),
+                                request.payload().get("title").asString()
+                        )
+                );
+                break;
+
+            case "get.all.projects":
+                commandExecutor.execute(() ->
+                        commandUseCase.getAllProjects(
+                                request.executionId(),
+                                request.payload().get("userId").asString()
+                        )
+                );
+                break;
+
+            case "get.project.by.id":
+                commandExecutor.execute(() ->
+                        commandUseCase.getProjectById(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "update.project":
+                commandExecutor.execute(() ->
+                        commandUseCase.updateProject(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("workspaceId").asText()),
+                                request.payload().get("title").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "change.project.owner":
+                commandExecutor.execute(() ->
+                        commandUseCase.changeProjectOwner(
+                                request.executionId(),
+                                request.payload().get("userId").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "change.project.workspace":
+                commandExecutor.execute(() ->
+                        commandUseCase.changeProjectWorkspace(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("workspaceId").asText()),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "delete.project":
+                commandExecutor.execute(() ->
+                        commandUseCase.deleteProject(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "create.folder":
+                commandExecutor.execute(() ->
+                        commandUseCase.createFolder(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                UUID.fromString(request.payload().get("parentId").asText()),
+                                request.payload().get("userId").asString(),
+                                request.payload().get("title").asString()
+                        )
+                );
+                break;
+
+            case "get.all.folders":
+                commandExecutor.execute(() ->
+                        commandUseCase.getAllFolders(
+                                request.executionId()
+                        )
+                );
+                break;
+
+            case "get.folder.by.id":
+                commandExecutor.execute(() ->
+                        commandUseCase.getFolderById(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "update.folder":
+                commandExecutor.execute(() ->
+                        commandUseCase.updateFolder(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                UUID.fromString(request.payload().get("parentId").asText()),
+                                request.payload().get("title").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "change.folder.owner":
+                commandExecutor.execute(() ->
+                        commandUseCase.changeFolderOwner(
+                                request.executionId(),
+                                request.payload().get("userId").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "delete.folder":
+                commandExecutor.execute(() ->
+                        commandUseCase.deleteFolder(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "create.note":
+                commandExecutor.execute(() ->
+                        commandUseCase.createNote(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                UUID.fromString(request.payload().get("folderId").asText()),
+                                request.payload().get("userId").asString(),
+                                request.payload().get("title").asString(),
+                                request.payload().get("text").asString()
+                        )
+                );
+                break;
+
+            case "get.all.notes":
+                commandExecutor.execute(() ->
+                        commandUseCase.getAllNotes(
+                                request.executionId()
+                        )
+                );
+                break;
+
+            case "get.note.by.id":
+                commandExecutor.execute(() ->
+                        commandUseCase.getNoteById(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "update.note":
+                commandExecutor.execute(() ->
+                        commandUseCase.updateNote(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                UUID.fromString(request.payload().get("folderId").asText()),
+                                request.payload().get("title").asString(),
+                                request.payload().get("text").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "change.note.owner":
+                commandExecutor.execute(() ->
+                        commandUseCase.changeNoteOwner(
+                                request.executionId(),
+                                request.payload().get("userId").asString(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "delete.note":
+                commandExecutor.execute(() ->
+                        commandUseCase.deleteNote(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("id").asText())
+                        )
+                );
+                break;
+
+            case "get.all.project.members":
+                commandExecutor.execute(() ->
+                        commandUseCase.getAllProjectMembers(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText())
+                        )
+                );
+                break;
+
+            case "get.project.member.by.id":
+                commandExecutor.execute(() ->
+                        commandUseCase.getProjectMemberById(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                request.payload().get("memberId").asString()
+                        )
+                );
+                break;
+
+            case "create.project.member":
+                commandExecutor.execute(() ->
+                        commandUseCase.createProjectMember(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                request.payload().get("memberId").asString(),
+                                request.payload().get("role").asString()
+                        )
+                );
+                break;
+
+            case "update.project.member":
+                commandExecutor.execute(() ->
+                        commandUseCase.updateProjectMember(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                request.payload().get("memberId").asString(),
+                                request.payload().get("role").asString()
+                        )
+                );
+                break;
+
+            case "delete.project.member":
+                commandExecutor.execute(() ->
+                        commandUseCase.deleteProjectMember(
+                                request.executionId(),
+                                UUID.fromString(request.payload().get("projectId").asText()),
+                                request.payload().get("memberId").asString()
+                        )
+                );
+                break;
+
             default:
-                throw new IllegalArgumentException("Invalid command: " + request.capabilityId());
+                throw new IllegalArgumentException("Unknown capabilityId: " + request.capabilityId());
         }
     }
 }
