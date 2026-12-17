@@ -60,9 +60,9 @@ public class CommandUseCaseImpl implements CommandUseCase {
     }
 
     @Override
-    public List<WorkspaceDomain> getAllWorkspaces(UUID executionId) {
+    public List<WorkspaceDomain> getAllWorkspaces(UUID executionId, String userId) {
 
-        var workspaces = workspaceUseCase.getAllWorkspaces();
+        var workspaces = workspaceUseCase.getAllWorkspaces(userId);
         sendCallback(executionId, workspaces);
         return workspaces;
     }
@@ -153,8 +153,8 @@ public class CommandUseCaseImpl implements CommandUseCase {
     }
 
     @Override
-    public List<FolderDomain> getAllFolders(UUID executionId) {
-        var folders = folderUseCase.getAllFolders();
+    public List<FolderDomain> getAllFolders(UUID executionId, String userId) {
+        var folders = folderUseCase.getAllFolders(userId);
         sendCallback(executionId, folders);
         return folders;
     }
@@ -195,8 +195,8 @@ public class CommandUseCaseImpl implements CommandUseCase {
     }
 
     @Override
-    public List<NoteDomain> getAllNotes(UUID executionId) {
-        var notes = noteUseCase.getAllNotes();
+    public List<NoteDomain> getAllNotes(UUID executionId, String userId) {
+        var notes = noteUseCase.getAllNotes(userId);
         sendCallback(executionId, notes);
         return notes;
     }

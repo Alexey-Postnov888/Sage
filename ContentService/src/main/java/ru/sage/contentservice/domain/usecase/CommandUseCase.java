@@ -11,7 +11,7 @@ public interface CommandUseCase {
 
     WorkspaceDomain createWorkspace(UUID executionId, String title, String userId);
 
-    List<WorkspaceDomain> getAllWorkspaces(UUID executionId);
+    List<WorkspaceDomain> getAllWorkspaces(UUID executionId, String userId);
     WorkspaceDomain getWorkspaceById(UUID executionId, UUID id);
     WorkspaceDomain updateWorkspace(UUID executionId, String title, UUID id);
     WorkspaceDomain changeWorkspaceOwner(UUID executionId, String userId, UUID id);
@@ -24,13 +24,13 @@ public interface CommandUseCase {
     ProjectDomain changeProjectWorkspace(UUID executionId, UUID workspaceId, UUID id);
     UUID deleteProject(UUID executionId, UUID id);
     FolderDomain createFolder(UUID executionId, UUID projectId, UUID parentId, String userId, String title);
-    List<FolderDomain> getAllFolders(UUID executionId);
+    List<FolderDomain> getAllFolders(UUID executionId, String userId);
     FolderDomain getFolderById(UUID executionId, UUID id);
     FolderDomain updateFolder(UUID executionId, UUID projectId, UUID parentId, String title, UUID id);
     FolderDomain changeFolderOwner(UUID executionId, String userId, UUID id);
     UUID deleteFolder(UUID executionId, UUID id);
     NoteDomain createNote(UUID executionId, UUID projectId, UUID folderId, String userId, String title, String text);
-    List<NoteDomain> getAllNotes(UUID executionId);
+    List<NoteDomain> getAllNotes(UUID executionId, String userId);
     NoteDomain getNoteById(UUID executionId, UUID id);
     NoteDomain updateNote(UUID executionId, UUID projectId, UUID folderId, String title, String text, UUID id);
     NoteDomain changeNoteOwner(UUID executionId, String userId, UUID id);
