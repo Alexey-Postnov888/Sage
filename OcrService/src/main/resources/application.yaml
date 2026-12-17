@@ -11,3 +11,10 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+sage:
+  plugin-registry:
+    url: ${REGISTRY_SERVICE_HOST}
+    manifest:
+      spec:
+        endpoint: /api/v1/commands
