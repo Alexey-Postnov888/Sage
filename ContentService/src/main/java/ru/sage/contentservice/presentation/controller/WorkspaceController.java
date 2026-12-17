@@ -32,8 +32,8 @@ public class WorkspaceController {
 
     //TODO сделать проверку на доступ глубже
     @GetMapping("/")
-    public ResponseEntity<List<WorkspaceResponse>> getAllWorkspaces() {
-        var workspaces = workspaceUseCase.getAllWorkspaces().toPresentation();
+    public ResponseEntity<List<WorkspaceResponse>> getAllWorkspaces(@RequestParam String userId) {
+        var workspaces = workspaceUseCase.getAllWorkspaces(userId).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(workspaces));
     }
 

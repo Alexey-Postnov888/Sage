@@ -22,8 +22,9 @@ public class NoteRepositoryImpl implements NoteRepository {
     NoteRepositoryImpl(DSLContext dslContext) { this.dslContext = dslContext; }
 
     @Override
-    public List<NoteDomain> getAllNotes() {
+    public List<NoteDomain> getAllNotes(String userId) {
         return dslContext.select().from(NoteEntity.TABLE)
+                .where(NoteEntity.userId.eq(userId))
                 .fetchInto(NoteDomain.class);
     }
 

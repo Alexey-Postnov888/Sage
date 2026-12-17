@@ -29,9 +29,9 @@ public class NoteController {
 
     //TODO сделать проверку на доступ глубже
     @GetMapping("/")
-    public ResponseEntity<List<NoteResponse>> getAllNotes() {
+    public ResponseEntity<List<NoteResponse>> getAllNotes(@RequestParam String userId) {
 
-        var notes = noteUseCase.getAllNotes().toPresentation();
+        var notes = noteUseCase.getAllNotes(userId).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(notes));
     }
 
