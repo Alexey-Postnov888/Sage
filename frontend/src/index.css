@@ -25,7 +25,7 @@
 }
 
 /* =========================================
-   СТИЛИ ДЛЯ MD-EDITOR
+   СТИЛИ ДЛЯ СТАРОГО MD-EDITOR (не трогаем)
    ========================================= */
 
 .custom-md-editor .w-md-editor {
@@ -33,7 +33,6 @@
     box-shadow: none !important;
 }
 
-/* Левая панель (ввод) */
 .custom-md-editor .w-md-editor-text-input,
 .custom-md-editor .w-md-editor-text-pre,
 .custom-md-editor .w-md-editor-text {
@@ -58,14 +57,12 @@
     display: none !important;
 }
 
-/* Правая панель (предпросмотр) */
 .custom-md-editor .w-md-editor-preview {
     background-color: #181818 !important;
     border-left: 1px solid #2a2a2a !important;
     padding: 20px;
 }
 
-/* УБИРАЕМ ФОН У ТЕКСТА (тот самый "вордовский" эффект) */
 .custom-md-editor .w-md-editor-preview p,
 .custom-md-editor .w-md-editor-preview span,
 .custom-md-editor .w-md-editor-preview li,
@@ -81,7 +78,6 @@
     color: #d4d4d4 !important;
 }
 
-/* Исключение для инлайн-кода (в одинарных кавычках), ему можно оставить фон */
 .custom-md-editor .w-md-editor-preview code {
     background-color: #2a2a2a !important;
     color: #e2e8f0 !important;
@@ -89,7 +85,6 @@
     border-radius: 4px;
 }
 
-/* Блоки кода (тройные кавычки) */
 .custom-md-editor .w-md-editor-preview pre {
     background-color: #1e1e1e !important;
     border: 1px solid #333;
@@ -101,7 +96,6 @@
     padding: 0;
 }
 
-/* Заголовки (справа) */
 .custom-md-editor .w-md-editor-preview h1,
 .custom-md-editor .w-md-editor-preview h2 {
     color: #fff !important;
@@ -109,4 +103,118 @@
     padding-bottom: 5px;
     margin-top: 15px;
     margin-bottom: 10px;
+}
+
+/* =========================================
+   СТИЛИ ДЛЯ НОВОГО WYSIWYG-РЕДАКТОРА (Tiptap)
+   ========================================= */
+
+.rich-editor-content {
+    color: #d4d4d4;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+.rich-editor-content h1 {
+    color: #ffffff;
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.3;
+    margin-top: 1.25rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid #2a2a2a;
+}
+
+.rich-editor-content h2 {
+    color: #f3f4f6;
+    font-size: 1.4rem;
+    font-weight: 600;
+    line-height: 1.35;
+    margin-top: 1.15rem;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid #262626;
+}
+
+.rich-editor-content h3 {
+    color: #e5e7eb;
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin-top: 1rem;
+    margin-bottom: 0.4rem;
+}
+
+.rich-editor-content p {
+    margin-bottom: 0.75rem;
+}
+
+.rich-editor-content strong {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.rich-editor-content ul {
+    list-style-type: disc;
+    padding-left: 1.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.rich-editor-content ol {
+    list-style-type: decimal;
+    padding-left: 1.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.rich-editor-content li {
+    margin-bottom: 0.25rem;
+}
+
+.rich-editor-content blockquote {
+    border-left: 3px solid #4b5563;
+    padding-left: 1rem;
+    color: #9ca3af;
+    font-style: italic;
+    margin: 0.75rem 0;
+}
+
+.rich-editor-content code {
+    background-color: #262626;
+    color: #e2e8f0;
+    padding: 0.15rem 0.35rem;
+    border-radius: 4px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.9em;
+}
+
+.rich-editor-content pre {
+    background-color: #181818;
+    border: 1px solid #2e2e2e;
+    border-radius: 6px;
+    padding: 0.85rem 1rem;
+    margin: 0.85rem 0;
+    overflow-x: auto;
+}
+
+.rich-editor-content pre code {
+    background-color: transparent;
+    padding: 0;
+    font-size: 0.875rem;
+}
+
+.rich-editor-content hr {
+    border: none;
+    border-top: 1px solid #2e2e2e;
+    margin: 1.25rem 0;
+}
+
+.rich-editor-content a {
+    color: #60a5fa;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.rich-editor-content a:hover {
+    color: #93c5fd;
 }
