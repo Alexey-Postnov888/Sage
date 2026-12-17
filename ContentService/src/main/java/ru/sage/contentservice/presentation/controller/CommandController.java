@@ -37,7 +37,8 @@ public class CommandController {
             case "get.all.workspaces":
                 commandExecutor.execute(() ->
                         commandUseCase.getAllWorkspaces(
-                                request.executionId()
+                                request.executionId(),
+                                request.payload().get("userId").asString()
                         )
                 );
                 break;
@@ -164,7 +165,8 @@ public class CommandController {
             case "get.all.folders":
                 commandExecutor.execute(() ->
                         commandUseCase.getAllFolders(
-                                request.executionId()
+                                request.executionId(),
+                                request.payload().get("userId").asString()
                         )
                 );
                 break;
@@ -225,7 +227,8 @@ public class CommandController {
             case "get.all.notes":
                 commandExecutor.execute(() ->
                         commandUseCase.getAllNotes(
-                                request.executionId()
+                                request.executionId(),
+                                request.payload().get("userId").asString()
                         )
                 );
                 break;
