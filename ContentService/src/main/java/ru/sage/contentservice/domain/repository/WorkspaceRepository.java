@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public interface WorkspaceRepository {
 
-    List<WorkspaceDomain> getAllWorkspaces();
+    List<WorkspaceDomain> getAllWorkspaces(String userId);
     WorkspaceDomain getWorkspaceById(UUID id);
     WorkspaceDomain createWorkspace(String userId, String title);
     WorkspaceDomain updateWorkspace(String title, UUID id);

@@ -29,7 +29,7 @@ public class ProjectController {
     //TODO сделать проверку на доступ глубже
     @GetMapping("/")
     public ResponseEntity<List<ProjectResponse>> getAllProjects(
-            @RequestBody String userId
+            @RequestParam String userId
     ) {
         var projects = projectUseCase.getAllProjects(userId).toPresentation();
         return ResponseEntity.of(Optional.ofNullable(projects));

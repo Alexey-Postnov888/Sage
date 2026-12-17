@@ -32,8 +32,8 @@ public class NoteUseCaseImpl implements NoteUseCase {
     }
 
     @Override
-    public List<NoteDomain> getAllNotes() {
-        return repository.getAllNotes();
+    public List<NoteDomain> getAllNotes(String userId) {
+        return repository.getAllNotes(userId);
     }
 
     @Override

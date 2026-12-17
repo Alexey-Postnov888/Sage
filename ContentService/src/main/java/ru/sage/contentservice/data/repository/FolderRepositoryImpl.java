@@ -26,8 +26,9 @@ public class FolderRepositoryImpl implements FolderRepository {
     FolderRepositoryImpl(DSLContext dslContext) { this.dslContext = dslContext; }
 
     @Override
-    public List<FolderDomain> getAllFolders() {
+    public List<FolderDomain> getAllFolders(String userId) {
         return dslContext.selectFrom(FolderEntity.TABLE)
+                .where(FolderEntity.userId.eq(userId))
                 .fetchInto(FolderDomain.class);
     }
 

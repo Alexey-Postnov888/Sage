@@ -33,13 +33,12 @@ public class WorkspaceUseCaseImpl implements WorkspaceUseCase {
     @Override
     public WorkspaceDomain createWorkspace(String title, String userId) {
 //        String userId = userProvider.getCurrentUserId();
-        var workspace = repository.createWorkspace(userId, title);
-        return workspace;
+        return repository.createWorkspace(userId, title);
     }
 
     @Override
-    public List<WorkspaceDomain> getAllWorkspaces() {
-        return repository.getAllWorkspaces();
+    public List<WorkspaceDomain> getAllWorkspaces(String userId) {
+        return repository.getAllWorkspaces(userId);
     }
 
     @Override

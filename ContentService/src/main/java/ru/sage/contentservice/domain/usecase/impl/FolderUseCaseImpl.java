@@ -33,8 +33,8 @@ public class FolderUseCaseImpl implements FolderUseCase {
     }
 
     @Override
-    public List<FolderDomain> getAllFolders() {
-        return repository.getAllFolders();
+    public List<FolderDomain> getAllFolders(String userId) {
+        return repository.getAllFolders(userId);
     }
 
     @Override
