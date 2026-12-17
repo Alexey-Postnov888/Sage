@@ -22,7 +22,7 @@ export function useNoteDragAndDrop({ notes, onMoveNote }: UseNoteDragAndDropProp
 
     const handleNoteDragStart = (e: DragEvent, noteId: string) => {
         e.dataTransfer.setData(NOTE_DRAG_MIME, noteId);
-        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.effectAllowed = 'copyMove';
         setDraggedNoteId(noteId);
     };
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from '../types';
 import {
+    MAX_PANES,
     createLeaf,
     createTab,
     findLeaf,
@@ -13,6 +14,7 @@ import {
     updateSplitRatio,
     type LayoutNode,
     type SplitDirection,
+    type SplitPlacement,
 } from '../utils/layoutTree';
 
 const LAYOUT_STORAGE_KEY = 'sage_split_layout_v1';
@@ -67,7 +69,6 @@ export function useSplitLayout({
     const onBeforeLeaveNoteRef = useRef(onBeforeLeaveNote);
     onBeforeLeaveNoteRef.current = onBeforeLeaveNote;
 
-    // Синхронизируем сохранённую раскладку со списком заметок (при старте и после удалений)
     useEffect(() => {
         if (isLoading) return;
 
@@ -81,7 +82,6 @@ export function useSplitLayout({
             const reconciled = reconcileLayoutWithNotes(prev.root, validIds);
             let nextRoot = reconciled ?? createLeaf(fallback);
 
-            // При самом первом запуске заполняем пустую вкладку стартовой заметкой
             if (!hasInitializedRef.current) {
                 hasInitializedRef.current = true;
                 const leaves = getAllLeaves(nextRoot);
@@ -177,7 +177,6 @@ export function useSplitLayout({
                         };
                     }
 
-                    // Если текущая вкладка пустая — занимаем её, не плодя лишнюю пустую
                     if (currentTab && currentTab.noteId === null) {
                         return {
                             root: updateLeaf(prev.root, paneId, (c) => ({
@@ -205,7 +204,6 @@ export function useSplitLayout({
                     };
                 }
 
-                // Обычное открытие: обновляем активную вкладку панели
                 if (currentTab) {
                     if (currentTab.noteId === noteId) {
                         return prev.activePaneId === paneId ? prev : { ...prev, activePaneId: paneId };
@@ -372,7 +370,6 @@ export function useSplitLayout({
                 };
             }
 
-            // Если закрыли последнюю вкладку в сплит-панели — закрываем саму панель
             const allLeaves = getAllLeaves(prev.root);
             if (allLeaves.length > 1) {
                 const nextRoot = removeLeaf(prev.root, paneId);
@@ -385,7 +382,6 @@ export function useSplitLayout({
                 }
             }
 
-            // Если это единственная панель на экране — оставляем одну пустую вкладку
             const emptyTab = createTab(null);
             return {
                 root: updateLeaf(prev.root, paneId, (c) => ({
@@ -399,31 +395,55 @@ export function useSplitLayout({
     }, []);
 
     const splitPane = useCallback(
-        (paneId: string, direction: SplitDirection, noteId?: string | null) => {
+        (
+            paneId: string,
+            direction: SplitDirection,
+            noteId?: string | null,
+            placement: SplitPlacement = 'after'
+        ) => {
             setLayout((prev) => {
+                if (getAllLeaves(prev.root).length >= MAX_PANES) return prev;
+
                 const leaf = findLeaf(prev.root, paneId);
                 if (!leaf) return prev;
 
                 const currentTab = leaf.tabs.find((t) => t.id === leaf.activeTabId);
                 const targetNoteId = noteId !== undefined ? noteId : (currentTab?.noteId ?? null);
 
-                const { tree, newPaneId } = splitLeaf(prev.root, paneId, direction, targetNoteId);
+                const { tree, newPaneId } = splitLeaf(
+                    prev.root,
+                    paneId,
+                    direction,
+                    targetNoteId,
+                    placement
+                );
                 return { root: tree, activePaneId: newPaneId };
             });
         },
         []
     );
 
-    const openNoteInSplit = useCallback((noteId: string, direction: SplitDirection) => {
-        setLayout((prev) => {
-            const targetPaneId =
-                findLeaf(prev.root, prev.activePaneId)?.id ?? getAllLeaves(prev.root)[0]?.id;
-            if (!targetPaneId) return prev;
+    const openNoteInSplit = useCallback(
+        (noteId: string, direction: SplitDirection, placement: SplitPlacement = 'after') => {
+            setLayout((prev) => {
+                if (getAllLeaves(prev.root).length >= MAX_PANES) return prev;
 
-            const { tree, newPaneId } = splitLeaf(prev.root, targetPaneId, direction, noteId);
-            return { root: tree, activePaneId: newPaneId };
-        });
-    }, []);
+                const targetPaneId =
+                    findLeaf(prev.root, prev.activePaneId)?.id ?? getAllLeaves(prev.root)[0]?.id;
+                if (!targetPaneId) return prev;
+
+                const { tree, newPaneId } = splitLeaf(
+                    prev.root,
+                    targetPaneId,
+                    direction,
+                    noteId,
+                    placement
+                );
+                return { root: tree, activePaneId: newPaneId };
+            });
+        },
+        []
+    );
 
     const closePane = useCallback((paneId: string) => {
         setLayout((prev) => {
@@ -447,12 +467,15 @@ export function useSplitLayout({
         });
     }, []);
 
-    const resizeSplit = useCallback((splitId: string, ratio: number) => {
-        setLayout((prev) => ({
-            ...prev,
-            root: updateSplitRatio(prev.root, splitId, ratio),
-        }));
-    }, []);
+    const resizeSplit = useCallback(
+        (splitId: string, ratio: number, minRatio?: number, maxRatio?: number) => {
+            setLayout((prev) => ({
+                ...prev,
+                root: updateSplitRatio(prev.root, splitId, ratio, minRatio, maxRatio),
+            }));
+        },
+        []
+    );
 
     return {
         root: layout.root,

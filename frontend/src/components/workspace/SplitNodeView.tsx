@@ -1,5 +1,11 @@
 import { useRef } from 'react';
-import type { LayoutNode, SplitDirection } from '../../utils/layoutTree';
+import {
+    MAX_PANES,
+    getMinSize,
+    type LayoutNode,
+    type SplitDirection,
+    type SplitPlacement,
+} from '../../utils/layoutTree';
 import type { useNotes } from '../../hooks/useNotes';
 import { EditorPane } from './EditorPane';
 import { SplitDivider } from './SplitDivider';
@@ -19,9 +25,19 @@ interface SplitNodeViewProps {
     onSelectTab: (paneId: string, tabId: string) => void;
     onCloseTab: (paneId: string, tabId: string) => void;
     onAddTab: (paneId: string) => void;
-    onSplit: (paneId: string, direction: SplitDirection) => void;
+    onSplit: (
+        paneId: string,
+        direction: SplitDirection,
+        noteId?: string | null,
+        placement?: SplitPlacement
+    ) => void;
     onClosePane: (paneId: string) => void;
-    onResizeSplit: (splitId: string, ratio: number) => void;
+    onResizeSplit: (
+        splitId: string,
+        ratio: number,
+        minRatio?: number,
+        maxRatio?: number
+    ) => void;
     onToggleChat: () => void;
     onOpenNoteInPane: (paneId: string, noteId: string, options?: { newTab?: boolean }) => void;
     onCreateNoteInPane: (paneId: string) => void;
@@ -53,6 +69,7 @@ export function SplitNodeView(props: SplitNodeViewProps) {
                 leaf={node}
                 isPaneActive={node.id === props.activePaneId}
                 canClosePane={props.paneCount > 1}
+                isMaxPanes={props.paneCount >= MAX_PANES}
                 isTopRightPane={props.isTopRight}
                 isChatOpen={props.isChatOpen}
                 notesState={props.notesState}
@@ -63,7 +80,7 @@ export function SplitNodeView(props: SplitNodeViewProps) {
                 onSelectTab={(tabId) => props.onSelectTab(node.id, tabId)}
                 onCloseTab={(tabId) => props.onCloseTab(node.id, tabId)}
                 onAddTab={() => props.onAddTab(node.id)}
-                onSplit={(dir) => props.onSplit(node.id, dir)}
+                onSplit={(dir, noteId, placement) => props.onSplit(node.id, dir, noteId, placement)}
                 onClosePane={() => props.onClosePane(node.id)}
                 onToggleChat={props.onToggleChat}
                 onOpenNoteInPane={(noteId, options) => props.onOpenNoteInPane(node.id, noteId, options)}
@@ -75,6 +92,8 @@ export function SplitNodeView(props: SplitNodeViewProps) {
     }
 
     const isRow = node.direction === 'row';
+    const minFirstPx = getMinSize(node.first, node.direction);
+    const minSecondPx = getMinSize(node.second, node.direction);
 
     return (
         <div
@@ -97,8 +116,14 @@ export function SplitNodeView(props: SplitNodeViewProps) {
             <SplitDivider
                 direction={node.direction}
                 containerRef={containerRef}
-                onResize={(ratio) => props.onResizeSplit(node.id, ratio)}
-                onReset={() => props.onResizeSplit(node.id, 0.5)}
+                minFirstPx={minFirstPx}
+                minSecondPx={minSecondPx}
+                onResize={(ratio, minRatio, maxRatio) =>
+                    props.onResizeSplit(node.id, ratio, minRatio, maxRatio)
+                }
+                onReset={(minRatio, maxRatio) =>
+                    props.onResizeSplit(node.id, 0.5, minRatio, maxRatio)
+                }
             />
 
             <div

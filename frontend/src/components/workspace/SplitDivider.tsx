@@ -4,11 +4,37 @@ import type { SplitDirection } from '../../utils/layoutTree';
 interface SplitDividerProps {
     direction: SplitDirection;
     containerRef: RefObject<HTMLDivElement | null>;
-    onResize: (ratio: number) => void;
-    onReset: () => void;
+    minFirstPx: number;
+    minSecondPx: number;
+    onResize: (ratio: number, minRatio: number, maxRatio: number) => void;
+    onReset: (minRatio: number, maxRatio: number) => void;
 }
 
-export function SplitDivider({ direction, containerRef, onResize, onReset }: SplitDividerProps) {
+function getRatioBounds(totalSize: number, minFirstPx: number, minSecondPx: number) {
+    if (totalSize <= 0) {
+        return { minRatio: 0.15, maxRatio: 0.85 };
+    }
+
+    let minRatio = minFirstPx / totalSize;
+    let maxRatio = 1 - minSecondPx / totalSize;
+
+    if (minRatio > maxRatio) {
+        const balanced = minFirstPx / (minFirstPx + minSecondPx);
+        minRatio = balanced;
+        maxRatio = balanced;
+    }
+
+    return { minRatio, maxRatio };
+}
+
+export function SplitDivider({
+                                 direction,
+                                 containerRef,
+                                 minFirstPx,
+                                 minSecondPx,
+                                 onResize,
+                                 onReset,
+                             }: SplitDividerProps) {
     const [isDragging, setIsDragging] = useState(false);
 
     useEffect(() => {
@@ -23,12 +49,16 @@ export function SplitDivider({ direction, containerRef, onResize, onReset }: Spl
             const rect = containerRef.current?.getBoundingClientRect();
             if (!rect) return;
 
-            const ratio =
-                direction === 'row'
-                    ? (e.clientX - rect.left) / rect.width
-                    : (e.clientY - rect.top) / rect.height;
+            const totalSize = direction === 'row' ? rect.width : rect.height;
+            if (totalSize <= 0) return;
 
-            onResize(ratio);
+            const { minRatio, maxRatio } = getRatioBounds(totalSize, minFirstPx, minSecondPx);
+            const rawRatio =
+                direction === 'row'
+                    ? (e.clientX - rect.left) / totalSize
+                    : (e.clientY - rect.top) / totalSize;
+
+            onResize(rawRatio, minRatio, maxRatio);
         };
 
         const handleMouseUp = () => {
@@ -44,7 +74,14 @@ export function SplitDivider({ direction, containerRef, onResize, onReset }: Spl
             window.removeEventListener('mousemove', handleMouseMove);
             window.removeEventListener('mouseup', handleMouseUp);
         };
-    }, [isDragging, direction, containerRef, onResize]);
+    }, [isDragging, direction, containerRef, minFirstPx, minSecondPx, onResize]);
+
+    const handleDoubleClick = () => {
+        const rect = containerRef.current?.getBoundingClientRect();
+        const totalSize = rect ? (direction === 'row' ? rect.width : rect.height) : 0;
+        const { minRatio, maxRatio } = getRatioBounds(totalSize, minFirstPx, minSecondPx);
+        onReset(minRatio, maxRatio);
+    };
 
     const isRow = direction === 'row';
 
@@ -54,7 +91,7 @@ export function SplitDivider({ direction, containerRef, onResize, onReset }: Spl
                 e.preventDefault();
                 setIsDragging(true);
             }}
-            onDoubleClick={onReset}
+            onDoubleClick={handleDoubleClick}
             title="Потяните, чтобы изменить размер (двойной клик — 50/50)"
             className={`group relative shrink-0 z-10 flex items-center justify-center ${
                 isRow

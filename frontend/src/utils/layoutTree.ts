@@ -1,4 +1,9 @@
 export type SplitDirection = 'row' | 'column';
+export type SplitPlacement = 'before' | 'after';
+
+export const MAX_PANES = 6;
+export const MIN_PANE_WIDTH = 280;
+export const MIN_PANE_HEIGHT = 220;
 
 export interface PaneTab {
     id: string;
@@ -49,6 +54,19 @@ export function getAllLeaves(node: LayoutNode): LeafNode[] {
     return [...getAllLeaves(node.first), ...getAllLeaves(node.second)];
 }
 
+export function getMinSize(node: LayoutNode, direction: SplitDirection): number {
+    if (node.type === 'leaf') {
+        return direction === 'row' ? MIN_PANE_WIDTH : MIN_PANE_HEIGHT;
+    }
+
+    const firstMin = getMinSize(node.first, direction);
+    const secondMin = getMinSize(node.second, direction);
+
+    return node.direction === direction
+        ? firstMin + secondMin
+        : Math.max(firstMin, secondMin);
+}
+
 export function findLeaf(node: LayoutNode, paneId: string): LeafNode | null {
     if (node.type === 'leaf') {
         return node.id === paneId ? node : null;
@@ -79,7 +97,8 @@ export function splitLeaf(
     node: LayoutNode,
     paneId: string,
     direction: SplitDirection,
-    initialNoteId: string | null
+    initialNoteId: string | null,
+    placement: SplitPlacement = 'after'
 ): { tree: LayoutNode; newPaneId: string } {
     const newLeaf = createLeaf(initialNoteId);
 
@@ -91,8 +110,8 @@ export function splitLeaf(
                 id: createLayoutId('split'),
                 direction,
                 ratio: 0.5,
-                first: current,
-                second: newLeaf,
+                first: placement === 'before' ? newLeaf : current,
+                second: placement === 'before' ? current : newLeaf,
             };
         }
 
@@ -129,17 +148,25 @@ export function removeLeaf(node: LayoutNode, paneId: string): LayoutNode | null 
     return { ...node, first: nextFirst, second: nextSecond };
 }
 
-export function updateSplitRatio(node: LayoutNode, splitId: string, ratio: number): LayoutNode {
+export function updateSplitRatio(
+    node: LayoutNode,
+    splitId: string,
+    ratio: number,
+    minRatio: number = 0.15,
+    maxRatio: number = 0.85
+): LayoutNode {
     if (node.type === 'leaf') return node;
 
-    const clamped = Math.min(0.85, Math.max(0.15, ratio));
+    const safeMin = Math.min(0.85, Math.max(0.1, minRatio));
+    const safeMax = Math.max(safeMin, Math.min(0.9, maxRatio));
+    const clamped = Math.min(safeMax, Math.max(safeMin, ratio));
 
     if (node.id === splitId) {
         return { ...node, ratio: clamped };
     }
 
-    const nextFirst = updateSplitRatio(node.first, splitId, clamped);
-    const nextSecond = updateSplitRatio(node.second, splitId, clamped);
+    const nextFirst = updateSplitRatio(node.first, splitId, ratio, minRatio, maxRatio);
+    const nextSecond = updateSplitRatio(node.second, splitId, ratio, minRatio, maxRatio);
 
     if (nextFirst === node.first && nextSecond === node.second) {
         return node;

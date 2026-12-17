@@ -1,17 +1,20 @@
-import { useState, type DragEvent } from 'react';
+import { useRef } from 'react';
 import { RichNoteEditor } from '../editor/rich/RichNoteEditor';
 import { PaneTabBar } from './PaneTabBar';
 import { PaneHeader } from './PaneHeader';
 import { EmptyTabView } from './EmptyTabView';
+import { PaneDropOverlay } from './PaneDropOverlay';
 import { useNotes } from '../../hooks/useNotes';
 import { useOcr, buildAttachmentMarkdown } from '../../hooks/useOcr';
-import { NOTE_DRAG_MIME } from '../../hooks/useNoteDragAndDrop';
-import type { LeafNode, SplitDirection } from '../../utils/layoutTree';
+import { usePaneSize } from '../../hooks/usePaneSize';
+import { usePaneNoteDrop } from '../../hooks/usePaneNoteDrop';
+import type { LeafNode, SplitDirection, SplitPlacement } from '../../utils/layoutTree';
 
 interface EditorPaneProps {
     leaf: LeafNode;
     isPaneActive: boolean;
     canClosePane: boolean;
+    isMaxPanes: boolean;
     isTopRightPane: boolean;
     isChatOpen: boolean;
     notesState: ReturnType<typeof useNotes>;
@@ -22,7 +25,11 @@ interface EditorPaneProps {
     onSelectTab: (tabId: string) => void;
     onCloseTab: (tabId: string) => void;
     onAddTab: () => void;
-    onSplit: (direction: SplitDirection) => void;
+    onSplit: (
+        direction: SplitDirection,
+        noteId?: string | null,
+        placement?: SplitPlacement
+    ) => void;
     onClosePane: () => void;
     onToggleChat: () => void;
     onOpenNoteInPane: (noteId: string, options?: { newTab?: boolean }) => void;
@@ -35,6 +42,7 @@ export function EditorPane({
                                leaf,
                                isPaneActive,
                                canClosePane,
+                               isMaxPanes,
                                isTopRightPane,
                                isChatOpen,
                                notesState,
@@ -53,8 +61,27 @@ export function EditorPane({
                                onRecordVoice,
                                addMessage,
                            }: EditorPaneProps) {
-    const [isNoteDragOver, setIsNoteDragOver] = useState(false);
+    const paneRef = useRef<HTMLDivElement>(null);
+    const bodyRef = useRef<HTMLDivElement>(null);
+
     const { isOcrLoading, uploadAndRecognize } = useOcr();
+    const { canSplitRow, canSplitColumn } = usePaneSize({ paneRef, isMaxPanes });
+
+    const {
+        dropZone,
+        handlePaneDragLeave,
+        handleTabBarDragOver,
+        handleTabBarDrop,
+        handleBodyDragOver,
+        handleBodyDrop,
+    } = usePaneNoteDrop({
+        paneRef,
+        bodyRef,
+        canSplitRow,
+        canSplitColumn,
+        onOpenInNewTab: (noteId) => onOpenNoteInPane(noteId, { newTab: true }),
+        onSplitWithNote: (direction, noteId, placement) => onSplit(direction, noteId, placement),
+    });
 
     const activeTab = leaf.tabs.find((t) => t.id === leaf.activeTabId) ?? null;
     const noteId = activeTab?.noteId ?? null;
@@ -111,94 +138,80 @@ export function EditorPane({
         }
     };
 
-    const handleDragOver = (e: DragEvent) => {
-        if (!Array.from(e.dataTransfer.types).includes(NOTE_DRAG_MIME)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        e.dataTransfer.dropEffect = 'copy';
-        if (!isNoteDragOver) setIsNoteDragOver(true);
-    };
-
-    const handleDragLeave = (e: DragEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-            setIsNoteDragOver(false);
-        }
-    };
-
-    const handleDrop = (e: DragEvent) => {
-        if (!Array.from(e.dataTransfer.types).includes(NOTE_DRAG_MIME)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setIsNoteDragOver(false);
-
-        const droppedNoteId = e.dataTransfer.getData(NOTE_DRAG_MIME);
-        if (droppedNoteId) {
-            onOpenNoteInPane(droppedNoteId, { newTab: true });
-        }
-    };
-
     return (
         <div
+            ref={paneRef}
             onMouseDown={onFocusPane}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            className={`flex-1 flex flex-col min-w-0 min-h-0 h-full bg-[#121212] relative overflow-hidden ${
-                isNoteDragOver ? 'ring-2 ring-inset ring-blue-500/60' : ''
-            }`}
+            onDragLeave={handlePaneDragLeave}
+            className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-[#121212] relative overflow-hidden"
         >
             <PaneTabBar
                 tabs={leaf.tabs}
                 activeTabId={leaf.activeTabId}
                 isPaneActive={isPaneActive}
                 canClosePane={canClosePane}
+                canSplitRow={canSplitRow}
+                canSplitColumn={canSplitColumn}
+                isMaxPanes={isMaxPanes}
                 isTopRightPane={isTopRightPane}
                 isChatOpen={isChatOpen}
+                isTabDropTarget={dropZone === 'tab'}
                 notes={notesState.notes}
                 isNoteDirty={notesState.isNoteDirty}
                 onSelectTab={onSelectTab}
                 onCloseTab={onCloseTab}
                 onAddTab={onAddTab}
-                onSplit={onSplit}
+                onSplit={(dir) => onSplit(dir)}
                 onClosePane={onClosePane}
                 onToggleChat={onToggleChat}
+                onTabBarDragOver={handleTabBarDragOver}
+                onTabBarDrop={handleTabBarDrop}
             />
 
-            {note && noteId ? (
-                <>
-                    <PaneHeader
-                        folder={note.folder}
-                        title={note.title}
-                        isPaneActive={isPaneActive}
-                        onRename={(newTitle) => void notesState.renameNote(noteId, newTitle)}
+            <div
+                ref={bodyRef}
+                onDragOverCapture={handleBodyDragOver}
+                onDropCapture={handleBodyDrop}
+                className="flex-1 flex flex-col min-h-0 relative overflow-hidden"
+            >
+                <PaneDropOverlay zone={dropZone} />
+
+                {note && noteId ? (
+                    <>
+                        <PaneHeader
+                            folder={note.folder}
+                            title={note.title}
+                            isPaneActive={isPaneActive}
+                            onRename={(newTitle) => void notesState.renameNote(noteId, newTitle)}
+                        />
+                        <RichNoteEditor
+                            content={content}
+                            onChangeContent={(val) => notesState.updateNoteContent(noteId, val)}
+                            saveStatus={notesState.getSaveStatus(noteId)}
+                            onSave={() => void notesState.saveNoteNow(noteId)}
+                            onUndo={() => notesState.undoNote(noteId)}
+                            onRedo={() => notesState.redoNote(noteId)}
+                            canUndo={notesState.canUndoNote(noteId)}
+                            canRedo={notesState.canRedoNote(noteId)}
+                            activeNoteId={noteId}
+                            isLoading={false}
+                            onUploadFiles={(files) => void handleUploadFiles(files)}
+                            isFileUploading={isOcrLoading}
+                            onRecordVoice={() => onRecordVoice(leaf.id, noteId)}
+                            isRecording={isRecording}
+                            isVoiceLoading={isVoiceLoading}
+                            isVoiceDisabled={isVoiceDisabled}
+                            onDownloadError={(msg) => addMessage('assistant', `Ошибка скачивания: ${msg}`)}
+                        />
+                    </>
+                ) : (
+                    <EmptyTabView
+                        notes={notesState.notes}
+                        onSelectNote={(selectedId) => onOpenNoteInPane(selectedId)}
+                        onCreateNote={onCreateNoteInPane}
                     />
-                    <RichNoteEditor
-                        content={content}
-                        onChangeContent={(val) => notesState.updateNoteContent(noteId, val)}
-                        saveStatus={notesState.getSaveStatus(noteId)}
-                        onSave={() => void notesState.saveNoteNow(noteId)}
-                        onUndo={() => notesState.undoNote(noteId)}
-                        onRedo={() => notesState.redoNote(noteId)}
-                        canUndo={notesState.canUndoNote(noteId)}
-                        canRedo={notesState.canRedoNote(noteId)}
-                        activeNoteId={noteId}
-                        isLoading={false}
-                        onUploadFiles={(files) => void handleUploadFiles(files)}
-                        isFileUploading={isOcrLoading}
-                        onRecordVoice={() => onRecordVoice(leaf.id, noteId)}
-                        isRecording={isRecording}
-                        isVoiceLoading={isVoiceLoading}
-                        isVoiceDisabled={isVoiceDisabled}
-                        onDownloadError={(msg) => addMessage('assistant', `Ошибка скачивания: ${msg}`)}
-                    />
-                </>
-            ) : (
-                <EmptyTabView
-                    notes={notesState.notes}
-                    onSelectNote={(selectedId) => onOpenNoteInPane(selectedId)}
-                    onCreateNote={onCreateNoteInPane}
-                />
-            )}
+                )}
+            </div>
         </div>
     );
 }
