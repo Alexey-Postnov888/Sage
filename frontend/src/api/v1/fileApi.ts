@@ -5,12 +5,12 @@ export const FILE_API_BASE_URL = '/api/v1/files';
 
 export interface FileInfoDto {
     id: string;
+    userId: string;
     noteId: string;
     fid: string;
     filename: string;
     bucket: string;
     key: string;
-    url: string;
     extension: string;
     mimeType: string;
     size: number;

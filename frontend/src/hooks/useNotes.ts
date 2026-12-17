@@ -342,7 +342,7 @@ export function useNotes() {
                 ? wsRes.value.map((w) => ({
                     id: w.id,
                     title: w.title || 'Без названия',
-                    userId: w.userId ?? w.ownerId,
+                    userId: w.userId,
                 }))
                 : (failedSections.push('воркспейсы'), workspacesRef.current);
 
@@ -352,7 +352,7 @@ export function useNotes() {
                     id: p.id,
                     workspaceId: p.workspaceId,
                     title: p.title || 'Без названия',
-                    userId: p.userId ?? p.ownerId,
+                    userId: p.userId,
                 }))
                 : (failedSections.push('проекты'), projectsRef.current);
 
@@ -363,7 +363,7 @@ export function useNotes() {
                     projectId: f.projectId,
                     parentId: f.parentId ?? null,
                     title: f.title || 'Без названия',
-                    userId: f.userId ?? f.ownerId,
+                    userId: f.userId,
                 }))
                 : (failedSections.push('папки'), foldersRef.current);
 
@@ -373,14 +373,18 @@ export function useNotes() {
             noteRes.status === 'fulfilled' && Array.isArray(noteRes.value)
                 ? noteRes.value
                     .filter((n) => n.title || n.text)
-                    .map((n) => ({
-                        id: n.id,
-                        projectId: n.projectId,
-                        folderId: n.folderId,
-                        title: n.title || 'Без названия',
-                        content: n.text || '',
-                        folder: folderTitleMap.get(n.folderId) || ROOT_FOLDER_NAME,
-                    }))
+                    .map((n) => {
+                        const resolvedFolderId =
+                            n.folderId ?? getDefaultFolderId(mappedFolders, n.projectId) ?? '';
+                        return {
+                            id: n.id,
+                            projectId: n.projectId,
+                            folderId: resolvedFolderId,
+                            title: n.title || 'Без названия',
+                            content: n.text || '',
+                            folder: folderTitleMap.get(resolvedFolderId) || ROOT_FOLDER_NAME,
+                        };
+                    })
                 : (failedSections.push('заметки'), notesRef.current);
 
         if (failedSections.length > 0) {
@@ -399,16 +403,18 @@ export function useNotes() {
                 const noteToSync = mappedNotes[noteIndex];
                 mappedNotes[noteIndex] = { ...noteToSync, content: draftContent };
 
-                void noteCommands
-                    .update(
-                        noteToSync.id,
-                        noteToSync.projectId,
-                        noteToSync.folderId,
-                        noteToSync.title,
-                        draftContent
-                    )
-                    .then(() => clearPendingDraft(noteToSync.id))
-                    .catch((err) => console.error('Ошибка синхронизации черновика:', err));
+                if (noteToSync.folderId) {
+                    void noteCommands
+                        .update(
+                            noteToSync.id,
+                            noteToSync.projectId,
+                            noteToSync.folderId,
+                            noteToSync.title,
+                            draftContent
+                        )
+                        .then(() => clearPendingDraft(noteToSync.id))
+                        .catch((err) => console.error('Ошибка синхронизации черновика:', err));
+                }
             }
         }
 
@@ -491,6 +497,11 @@ export function useNotes() {
             const existingNote = notesRef.current.find((n) => n.id === id);
             if (!existingNote) return false;
 
+            const resolvedFolderId =
+                existingNote.folderId ||
+                getDefaultFolderId(foldersRef.current, existingNote.projectId);
+            if (!resolvedFolderId) return false;
+
             const title = noteTitle || existingNote.title;
             const finalText =
                 textToSave !== undefined
@@ -503,7 +514,7 @@ export function useNotes() {
                     await noteCommands.updateKeepalive(
                         id,
                         existingNote.projectId,
-                        existingNote.folderId,
+                        resolvedFolderId,
                         title,
                         finalText
                     );
@@ -518,13 +529,17 @@ export function useNotes() {
                 await noteCommands.update(
                     id,
                     existingNote.projectId,
-                    existingNote.folderId,
+                    resolvedFolderId,
                     title,
                     finalText
                 );
                 clearPendingDraft(id);
                 setNotes((prev) =>
-                    prev.map((n) => (n.id === id ? { ...n, content: finalText, title } : n))
+                    prev.map((n) =>
+                        n.id === id
+                            ? { ...n, folderId: resolvedFolderId, content: finalText, title }
+                            : n
+                    )
                 );
                 if (draftsRef.current[id] === finalText) {
                     const nextDrafts = { ...draftsRef.current };
@@ -1000,14 +1015,22 @@ export function useNotes() {
         const note = notesRef.current.find((n) => n.id === id);
         if (!note || !trimmed) return;
 
+        const resolvedFolderId =
+            note.folderId || getDefaultFolderId(foldersRef.current, note.projectId);
+        if (!resolvedFolderId) return;
+
         const textToPersist = draftsRef.current[id] ?? note.content;
         cancelNoteAutoSave(id);
 
         try {
-            await noteCommands.update(id, note.projectId, note.folderId, trimmed, textToPersist);
+            await noteCommands.update(id, note.projectId, resolvedFolderId, trimmed, textToPersist);
             clearPendingDraft(id);
             setNotes((prev) =>
-                prev.map((n) => (n.id === id ? { ...n, title: trimmed, content: textToPersist } : n))
+                prev.map((n) =>
+                    n.id === id
+                        ? { ...n, folderId: resolvedFolderId, title: trimmed, content: textToPersist }
+                        : n
+                )
             );
             if (draftsRef.current[id] === textToPersist) {
                 const nextDrafts = { ...draftsRef.current };
@@ -1022,7 +1045,6 @@ export function useNotes() {
     };
 
     return {
-        // Иерархия
         workspaces,
         projects,
         workspaceProjects,
@@ -1039,11 +1061,9 @@ export function useNotes() {
         activeNote,
         content,
         setContent,
-        // Переключатели иерархии
         selectWorkspace,
         selectProject,
         getNoteBreadcrumb,
-        // Мульти-заметочные методы редактирования
         updateContent: (nextContent: string, immediate: boolean = false) => {
             if (activeNoteId) updateNoteContent(activeNoteId, nextContent, immediate);
         },
@@ -1069,7 +1089,6 @@ export function useNotes() {
         saveNoteNow,
         flushNoteSave,
         flushAllDirty,
-        // Операции (команды)
         createWorkspace,
         renameWorkspace,
         deleteWorkspace,
@@ -1086,7 +1105,6 @@ export function useNotes() {
         moveNote,
         renameNote,
         saveContent,
-        // Состояние
         isLoading,
         error,
         clearError,

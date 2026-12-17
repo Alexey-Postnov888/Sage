@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { FileText } from 'lucide-react';
 
 interface NoteItemProps {
@@ -6,13 +6,13 @@ interface NoteItemProps {
     isActive: boolean;
     isRenaming: boolean;
     isDragging: boolean;
-    onClick: (e: React.MouseEvent) => void;
+    onClick: (e: MouseEvent) => void;
     onMiddleClick: () => void;
-    onContextMenu: (e: React.MouseEvent) => void;
+    onContextMenu: (e: MouseEvent) => void;
     onStartRename: () => void;
     onRename: (newTitle: string) => void;
     onCancelRename: () => void;
-    onDragStart: (e: React.DragEvent) => void;
+    onDragStart: (e: DragEvent) => void;
     onDragEnd: () => void;
 }
 

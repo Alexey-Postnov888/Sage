@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useState, type MouseEvent } from 'react';
 import { Sidebar } from './Sidebar';
 import { ContextMenu, type MenuItem } from '../common/ContextMenu';
 import { ConfirmModal } from '../common/ConfirmModal';
@@ -67,7 +67,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
         const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
         const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion>(null);
 
-        const handleContextMenu = (e: React.MouseEvent, context?: MenuContext) => {
+        const handleContextMenu = (e: MouseEvent, context?: MenuContext) => {
             e.preventDefault();
             e.stopPropagation();
             setMenuContext(context || { type: 'global', x: e.clientX, y: e.clientY });

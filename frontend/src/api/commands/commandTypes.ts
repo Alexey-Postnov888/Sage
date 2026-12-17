@@ -24,53 +24,48 @@ export interface ExecutionResponse<TResult = unknown> {
 
 export interface WorkspaceDto {
     id: string;
-    userId?: string;
-    ownerId?: string;
+    userId: string;
     title: string;
-    createdAt?: string;
-    updatedAt?: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface ProjectDto {
     id: string;
+    userId: string;
     workspaceId: string;
-    userId?: string;
-    ownerId?: string;
     title: string;
-    createdAt?: string;
-    updatedAt?: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface FolderDto {
     id: string;
+    userId: string;
     projectId: string;
     parentId: string | null;
-    userId?: string;
-    ownerId?: string;
     title: string;
-    createdAt?: string;
-    updatedAt?: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface NoteDto {
     id: string;
+    userId: string;
     projectId: string;
-    folderId: string;
-    userId?: string;
-    ownerId?: string;
+    folderId?: string | null;
     title: string;
     text: string;
-    createdAt?: string;
-    updatedAt?: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface ProjectMemberDto {
-    id?: string;
     projectId: string;
-    memberId: string;
+    userId: string;
     role: string;
-    createdAt?: string;
-    updatedAt?: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface CommandPayloadMap {

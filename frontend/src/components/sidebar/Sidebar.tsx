@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { Plus, FolderPlus, Loader2 } from 'lucide-react';
 import type { Folder, MenuContext, Note, Project, Workspace } from '../../types';
 import { useNoteDragAndDrop } from '../../hooks/useNoteDragAndDrop';
@@ -44,7 +45,7 @@ interface SidebarProps {
     onStartRenameFolder: (id: string) => void;
     onCancelRenameFolder: () => void;
     onRenameFolder: (id: string, newTitle: string) => void;
-    onContextMenu: (e: React.MouseEvent, context: MenuContext) => void;
+    onContextMenu: (e: MouseEvent, context: MenuContext) => void;
 }
 
 export function Sidebar(props: SidebarProps) {

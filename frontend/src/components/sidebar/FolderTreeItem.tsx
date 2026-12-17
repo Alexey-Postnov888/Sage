@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { ChevronDown, ChevronRight, Folder as FolderIcon } from 'lucide-react';
 import type { Folder, MenuContext, Note } from '../../types';
 import type { FolderDropHandlers } from '../../hooks/useNoteDragAndDrop';
@@ -33,10 +33,10 @@ interface FolderTreeItemProps {
     onStartRenameNote: (id: string) => void;
     onCancelRenameNote: () => void;
     onRenameNote: (id: string, newTitle: string) => void;
-    onContextMenu: (e: React.MouseEvent, context: MenuContext) => void;
-    onNoteDragStart: (e: React.DragEvent, noteId: string) => void;
+    onContextMenu: (e: MouseEvent, context: MenuContext) => void;
+    onNoteDragStart: (e: DragEvent, noteId: string) => void;
     onNoteDragEnd: () => void;
-    onFolderDragStart: (e: React.DragEvent, folderId: string) => void;
+    onFolderDragStart: (e: DragEvent, folderId: string) => void;
     onFolderDragEnd: () => void;
 }
 
@@ -123,7 +123,7 @@ export function FolderTreeItem({
         onCancelRenameFolder();
     };
 
-    const handleDrop = (e: React.DragEvent) => {
+    const handleDrop = (e: DragEvent) => {
         setIsExpanded(true);
         dropHandlers.onDrop(e);
     };
