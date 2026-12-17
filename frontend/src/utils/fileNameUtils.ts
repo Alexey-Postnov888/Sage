@@ -1,4 +1,4 @@
-const DOWNLOAD_URL_PREFIX = '/api/files/download/';
+const DOWNLOAD_URL_PREFIXES = ['/api/v1/files/download/', '/api/files/download/'] as const;
 
 const MIME_TO_EXTENSION: Record<string, string> = {
     'image/png': 'png',
@@ -49,16 +49,22 @@ export function formatFilename(filename: string, extension?: string | null): str
 
 export function isAttachmentDownloadUrl(href?: string | null): boolean {
     if (!href) return false;
-    return href.startsWith(DOWNLOAD_URL_PREFIX) || href.includes(DOWNLOAD_URL_PREFIX);
+    return DOWNLOAD_URL_PREFIXES.some(
+        (prefix) => href.startsWith(prefix) || href.includes(prefix)
+    );
 }
 
 export function extractFileIdFromDownloadUrl(href: string): string | null {
-    const index = href.indexOf(DOWNLOAD_URL_PREFIX);
-    if (index === -1) return null;
+    for (const prefix of DOWNLOAD_URL_PREFIXES) {
+        const index = href.indexOf(prefix);
+        if (index === -1) continue;
 
-    const rest = href.slice(index + DOWNLOAD_URL_PREFIX.length);
-    const id = rest.split(/[?#]/)[0]?.trim();
-    return id || null;
+        const rest = href.slice(index + prefix.length);
+        const id = rest.split(/[?#]/)[0]?.trim();
+        if (id) return id;
+    }
+
+    return null;
 }
 
 export function extractFilenameFromLinkText(text?: string | null): string | null {

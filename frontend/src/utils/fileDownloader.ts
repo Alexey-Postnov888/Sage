@@ -1,4 +1,4 @@
-import { filesApi } from '../api/contentService';
+import { fileApi } from '../api/v1/fileApi';
 import {
     extractFileIdFromDownloadUrl,
     formatFilename,
@@ -24,8 +24,7 @@ async function resolveFilename(
     const fileId = extractFileIdFromDownloadUrl(url);
     if (fileId) {
         try {
-            const allFiles = await filesApi.getAllFilesInfo();
-            const fileInfo = allFiles.find((f) => f.id === fileId);
+            const fileInfo = await fileApi.getInfoById(fileId);
             if (fileInfo) {
                 const resolvedFromInfo = formatFilename(fileInfo.filename, fileInfo.extension);
                 if (hasFileExtension(resolvedFromInfo)) {

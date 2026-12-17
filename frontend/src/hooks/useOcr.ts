@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { OCR_SUPPORTED_EXTENSIONS } from '../api/constants';
-import { filesApi, ocrApi, type UploadedFileData } from '../api/contentService';
+import { ocrApi, type UploadedFileData } from '../api/contentService';
+import { fileApi } from '../api/v1/fileApi';
 import { formatFilename, normalizeExtension } from '../utils/fileNameUtils';
 
 export interface UploadAndRecognizeResult {
@@ -16,7 +17,7 @@ export interface UseOcrResult {
 }
 
 export function buildAttachmentMarkdown(fileData: UploadedFileData, recognizedText: string | null): string {
-    const downloadUrl = `/api/files/download/${fileData.id}`;
+    const downloadUrl = fileApi.getDownloadUrl(fileData.id);
     let markdown = `📎 [Скачать файл: ${fileData.filename}](${downloadUrl})`;
 
     if (recognizedText) {
@@ -32,14 +33,7 @@ export function useOcr(): UseOcrResult {
     const uploadAndRecognize = async (file: File, noteId: string): Promise<UploadAndRecognizeResult> => {
         setIsOcrLoading(true);
         try {
-            await filesApi.upload(noteId, file);
-
-            const allFiles = await filesApi.getAllFilesInfo();
-            const noteFiles = allFiles
-                .filter((f) => f.noteId === noteId)
-                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-            const uploaded = noteFiles[0];
+            const uploaded = await fileApi.upload(noteId, file);
             if (!uploaded) {
                 return {
                     fileData: null,
