@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    Check,
     Download,
     Puzzle,
     RefreshCw,
     Search,
     Server,
-    Trash2,
     X,
 } from 'lucide-react';
 import {
@@ -15,30 +13,9 @@ import {
     type PluginInstanceStatus,
 } from '../../api/v1';
 
-const INSTALLED_STORAGE_KEY = 'sage_installed_plugins';
-
 interface PluginsModalProps {
     isOpen: boolean;
     onClose: () => void;
-}
-
-function readInstalledIds(): string[] {
-    try {
-        const raw = localStorage.getItem(INSTALLED_STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw) as unknown;
-        return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-    } catch {
-        return [];
-    }
-}
-
-function writeInstalledIds(ids: string[]): void {
-    try {
-        localStorage.setItem(INSTALLED_STORAGE_KEY, JSON.stringify(ids));
-    } catch {
-        // игнорируем ошибки localStorage
-    }
 }
 
 function getStatusBadgeClass(status: PluginInstanceStatus): string {
@@ -62,7 +39,6 @@ export function PluginsModal({ isOpen, onClose }: PluginsModalProps) {
     const [statusFilter, setStatusFilter] = useState<'ALL' | PluginInstanceStatus>('ALL');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [installedIds, setInstalledIds] = useState<string[]>(() => readInstalledIds());
 
     const loadPlugins = useCallback(async () => {
         setIsLoading(true);
@@ -119,16 +95,6 @@ export function PluginsModal({ isOpen, onClose }: PluginsModalProps) {
         () => filteredPlugins.find((p) => p.id === selectedId) ?? filteredPlugins[0] ?? null,
         [filteredPlugins, selectedId]
     );
-
-    const toggleInstall = (pluginId: string) => {
-        setInstalledIds((prev) => {
-            const next = prev.includes(pluginId)
-                ? prev.filter((id) => id !== pluginId)
-                : [...prev, pluginId];
-            writeInstalledIds(next);
-            return next;
-        });
-    };
 
     const handleDownloadSpec = (plugin: PluginDetails) => {
         const blob = new Blob([JSON.stringify(plugin, null, 2)], {
@@ -233,7 +199,6 @@ export function PluginsModal({ isOpen, onClose }: PluginsModalProps) {
                             <div className="space-y-1">
                                 {filteredPlugins.map((plugin) => {
                                     const isSelected = selectedPlugin?.id === plugin.id;
-                                    const isInstalled = installedIds.includes(plugin.id);
                                     const hasActive = plugin.instances.some(
                                         (i) => i.status === 'ACTIVE'
                                     );
@@ -273,11 +238,6 @@ export function PluginsModal({ isOpen, onClose }: PluginsModalProps) {
                                                     />
                                                     {hasActive ? 'Online' : 'Offline'}
                                                 </span>
-                                                {isInstalled && (
-                                                    <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-blue-300">
-                                                        Установлен
-                                                    </span>
-                                                )}
                                             </div>
                                         </button>
                                     );
@@ -309,37 +269,14 @@ export function PluginsModal({ isOpen, onClose }: PluginsModalProps) {
                                         </p>
                                     </div>
 
-                                    <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDownloadSpec(selectedPlugin)}
-                                            className="flex items-center gap-1.5 rounded border border-[#353535] bg-[#222] px-3 py-1.5 text-xs text-gray-200 hover:bg-[#2c2c2c]"
-                                        >
-                                            <Download size={14} />
-                                            Скачать описание
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => toggleInstall(selectedPlugin.id)}
-                                            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium ${
-                                                installedIds.includes(selectedPlugin.id)
-                                                    ? 'border border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
-                                                    : 'bg-blue-600 text-white hover:bg-blue-500'
-                                            }`}
-                                        >
-                                            {installedIds.includes(selectedPlugin.id) ? (
-                                                <>
-                                                    <Trash2 size={14} />
-                                                    Удалить
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Check size={14} />
-                                                    Установить
-                                                </>
-                                            )}
-                                        </button>
-                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDownloadSpec(selectedPlugin)}
+                                        className="flex items-center gap-1.5 rounded border border-[#353535] bg-[#222] px-3 py-1.5 text-xs text-gray-200 hover:bg-[#2c2c2c]"
+                                    >
+                                        <Download size={14} />
+                                        Скачать описание
+                                    </button>
                                 </div>
 
                                 <div>
