@@ -10,3 +10,10 @@ yandex:
     folder: ${YANDEX_FOLDER}
     api-key: ${YANDEX_API_KEY}
     model: ${YANDEX_MODEL}
+
+sage:
+  plugin-registry:
+    url: http://registry-service:8080
+    manifest:
+      spec:
+        endpoint: /api/v1/commands

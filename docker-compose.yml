@@ -143,6 +143,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_CONTENT_PASSWORD}
     volumes:
       - content_data:/var/lib/postgresql/18/docker
+    ports:
+      - "5457:5432"
     restart: unless-stopped
 
   seaweedfs:
