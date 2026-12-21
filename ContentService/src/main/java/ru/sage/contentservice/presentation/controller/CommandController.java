@@ -152,7 +152,8 @@ public class CommandController {
 
             case "create.folder":
                 commandExecutor.execute(() -> {
-                    String parentId = request.payload().get("parentId").asText();
+                    var payloadParentId = request.payload().get("parentId");
+                    String parentId = payloadParentId == null ? "" : payloadParentId.asText("");
                     UUID pId = parentId.isBlank() ? null : UUID.fromString(parentId);
                     commandUseCase.createFolder(
                                 request.executionId(),
@@ -185,7 +186,8 @@ public class CommandController {
 
             case "update.folder":
                 commandExecutor.execute(() -> {
-                    String parentId = request.payload().get("parentId").asText();
+                    var payloadParentId = request.payload().get("parentId");
+                    String parentId = payloadParentId == null ? "" : payloadParentId.asText("");
                     UUID pId = parentId.isBlank() ? null : UUID.fromString(parentId);
                     commandUseCase.updateFolder(
                                 request.executionId(),
@@ -219,7 +221,8 @@ public class CommandController {
 
             case "create.note":
                 commandExecutor.execute(() -> {
-                    String folderId = request.payload().get("folderId").asText();
+                    var payloadFolderId = request.payload().get("folderId");
+                    String folderId = payloadFolderId == null ? "" : payloadFolderId.asText("");
                     UUID fId = folderId.isBlank() ? null : UUID.fromString(folderId);
                     commandUseCase.createNote(
                                 request.executionId(),
@@ -253,8 +256,9 @@ public class CommandController {
 
             case "update.note":
                 commandExecutor.execute(() -> {
-                            String folderId = request.payload().get("folderId").asText();
-                            UUID fId = folderId.isBlank() ? null : UUID.fromString(folderId);
+                    var payloadFolderId = request.payload().get("folderId");
+                    String folderId = payloadFolderId == null ? "" : payloadFolderId.asText("");
+                    UUID fId = folderId.isBlank() ? null : UUID.fromString(folderId);
                     commandUseCase.updateNote(
                                 request.executionId(),
                                 UUID.fromString(request.payload().get("projectId").asText()),
