@@ -22,7 +22,7 @@ export interface Folder {
 export interface Note {
     id: string;
     projectId: string;
-    folderId: string;
+    folderId: string | null;
     title: string;
     content: string;
     folder: string;

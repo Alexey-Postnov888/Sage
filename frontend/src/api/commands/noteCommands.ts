@@ -4,7 +4,7 @@ import { dispatchCommand, executeCommand, type PollExecutionOptions } from './co
 export const noteCommands = {
     create: (
         projectId: string,
-        folderId: string,
+        folderId: string | null,
         title: string,
         text: string,
         userId: string = DEFAULT_USER_ID,
@@ -14,7 +14,7 @@ export const noteCommands = {
     update: (
         id: string,
         projectId: string,
-        folderId: string,
+        folderId: string | null,
         title: string,
         text: string,
         options?: PollExecutionOptions
@@ -24,10 +24,15 @@ export const noteCommands = {
     updateKeepalive: (
         id: string,
         projectId: string,
-        folderId: string,
+        folderId: string | null,
         title: string,
         text: string
-    ) => dispatchCommand('update.note', { id, projectId, folderId, title, text }, { keepalive: true }),
+    ) =>
+        dispatchCommand(
+            'update.note',
+            { id, projectId, folderId, title, text },
+            { keepalive: true }
+        ),
 
     changeOwner: (id: string, userId: string, options?: PollExecutionOptions) =>
         executeCommand('change.note.owner', { id, userId }, options),

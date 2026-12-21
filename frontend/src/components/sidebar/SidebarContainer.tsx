@@ -88,14 +88,13 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             };
         }, []);
 
-        const handleStartCreateNote = (folderId?: string | null) => {
-            const targetFolderId = folderId ?? defaultFolderId;
-            if (!targetFolderId) return;
+        const handleStartCreateNote = (folderId: string | null = null) => {
+            if (!activeProjectId) return;
 
             setMenuContext(null);
             setRenamingNoteId(null);
             setRenamingFolderId(null);
-            setCreatingItem({ type: 'note', parentFolderId: targetFolderId });
+            setCreatingItem({ type: 'note', parentFolderId: folderId });
         };
 
         const handleStartCreateFolder = (parentFolderId: string | null = null) => {
@@ -121,7 +120,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             setRenamingFolderId(id);
         };
 
-        const handleSaveNewNote = async (title: string, folderId: string) => {
+        const handleSaveNewNote = async (title: string, folderId: string | null) => {
             setCreatingItem(null);
             const created = await createNote(title, folderId, '', { select: false });
             if (created) {
@@ -139,24 +138,22 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
 
             if (menuContext.type === 'global') {
                 const items: MenuItem[] = [];
-                if (defaultFolderId) {
-                    items.push({
-                        label: 'Создать заметку',
-                        shortcut: 'Alt+N',
-                        onClick: () => handleStartCreateNote(defaultFolderId),
-                    });
-                }
                 if (activeProjectId) {
-                    items.push({
-                        label: 'Создать папку',
-                        onClick: () => handleStartCreateFolder(null),
-                    });
-                }
-                if (defaultFolderId) {
-                    items.push({
-                        label: 'Голосовая заметка',
-                        onClick: () => onChatVoiceStart(defaultFolderId),
-                    });
+                    items.push(
+                        {
+                            label: 'Создать заметку',
+                            shortcut: 'Alt+N',
+                            onClick: () => handleStartCreateNote(null),
+                        },
+                        {
+                            label: 'Создать папку',
+                            onClick: () => handleStartCreateFolder(null),
+                        },
+                        {
+                            label: 'Голосовая заметка',
+                            onClick: () => onChatVoiceStart(null),
+                        }
+                    );
                 }
                 if (items.length > 0) {
                     items.push({ label: '---', onClick: () => {} });

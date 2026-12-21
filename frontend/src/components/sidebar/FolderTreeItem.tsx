@@ -7,7 +7,7 @@ import { NewItemInput } from './NewItemInput';
 import { NoteItem } from './NoteItem';
 
 export type SidebarCreatingItem =
-    | { type: 'note'; parentFolderId: string }
+    | { type: 'note'; parentFolderId: string | null }
     | { type: 'folder'; parentFolderId: string | null }
     | null;
 
@@ -23,7 +23,7 @@ interface FolderTreeItemProps {
     draggedFolderId: string | null;
     dropTargetFolderId: string | null;
     getFolderDropHandlers: (folderId: string) => FolderDropHandlers;
-    onSaveNewNote: (title: string, folderId: string) => void;
+    onSaveNewNote: (title: string, folderId: string | null) => void;
     onSaveNewFolder: (title: string, parentId: string | null) => void;
     onCancelCreate: () => void;
     onSelectNote: (note: Note, newTab?: boolean) => void;

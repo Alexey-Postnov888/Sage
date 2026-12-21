@@ -69,8 +69,7 @@ export function MainLayout() {
     useHotkeys(
         {
             onCreateNote: () => {
-                const targetFolderId =
-                    notesState.activeNote?.folderId ?? notesState.defaultFolderId;
+                const targetFolderId = notesState.activeNote?.folderId ?? null;
                 sidebarRef.current?.startCreateNote(targetFolderId);
             },
             onDeleteNote: () => {
@@ -98,7 +97,7 @@ export function MainLayout() {
 
         if (voice.activeTarget !== null) return;
 
-        setVoiceFolderId(folderId ?? notesState.defaultFolderId);
+        setVoiceFolderId(folderId ?? null);
         try {
             await voice.startRecording('chat');
         } catch (e) {

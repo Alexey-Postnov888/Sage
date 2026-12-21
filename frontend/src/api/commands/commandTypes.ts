@@ -101,7 +101,7 @@ export interface CommandPayloadMap {
     // Notes
     'create.note': {
         projectId: string;
-        folderId: string;
+        folderId: string | null;
         userId: string;
         title: string;
         text: string;
@@ -109,7 +109,7 @@ export interface CommandPayloadMap {
     'update.note': {
         id: string;
         projectId: string;
-        folderId: string;
+        folderId: string | null;
         title: string;
         text: string;
     };

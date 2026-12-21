@@ -4,6 +4,7 @@ import type { Folder, MenuContext, Note, Project, Workspace } from '../../types'
 import { useNoteDragAndDrop } from '../../hooks/useNoteDragAndDrop';
 import { getRootFolders } from '../../utils/folderTree';
 import { NewItemInput } from './NewItemInput';
+import { NoteItem } from './NoteItem';
 import { FolderTreeItem, type SidebarCreatingItem } from './FolderTreeItem';
 import { WorkspaceProjectBar } from './WorkspaceProjectBar';
 import type { EntityOption } from './EntityDropdown';
@@ -34,7 +35,7 @@ interface SidebarProps {
     onStartCreateNote: (folderId?: string | null) => void;
     onStartCreateFolder: (parentFolderId?: string | null) => void;
     onSaveNewFolder: (name: string, parentId: string | null) => void;
-    onSaveNewNote: (title: string, folderId: string) => void;
+    onSaveNewNote: (title: string, folderId: string | null) => void;
     onCancelCreate: () => void;
     onSelectNote: (note: Note, newTab?: boolean) => void;
     onMoveNote: (noteId: string, targetFolderId: string) => void;
@@ -50,8 +51,15 @@ interface SidebarProps {
 
 export function Sidebar(props: SidebarProps) {
     const rootFolders = getRootFolders(props.projectFolders);
+    const projectFolderIds = new Set(props.projectFolders.map((f) => f.id));
+    const rootNotes = props.projectNotes.filter(
+        (n) => !n.folderId || !projectFolderIds.has(n.folderId)
+    );
+
     const isCreatingRootFolder =
         props.creatingItem?.type === 'folder' && props.creatingItem.parentFolderId === null;
+    const isCreatingRootNote =
+        props.creatingItem?.type === 'note' && props.creatingItem.parentFolderId === null;
 
     const {
         draggedNoteId,
@@ -76,6 +84,12 @@ export function Sidebar(props: SidebarProps) {
         props.allFolders.find((f) => f.id === draggedFolderId)?.parentId !== null
     );
 
+    const isEmptyProject =
+        rootFolders.length === 0 &&
+        rootNotes.length === 0 &&
+        !isCreatingRootFolder &&
+        !isCreatingRootNote;
+
     return (
         <div className="w-60 shrink-0 bg-[#181818] border-r border-[#2a2a2a] flex flex-col h-full z-10">
             <div className="p-3.5 border-b border-[#2a2a2a] flex justify-between items-center bg-[#1e1e1e] shrink-0">
@@ -94,8 +108,8 @@ export function Sidebar(props: SidebarProps) {
                     </button>
                     <button
                         type="button"
-                        disabled={!props.activeProjectId || !props.defaultFolderId}
-                        onClick={() => props.onStartCreateNote(props.defaultFolderId)}
+                        disabled={!props.activeProjectId}
+                        onClick={() => props.onStartCreateNote(null)}
                         className="p-1 bg-transparent hover:bg-[#2a2a2a] text-gray-500 hover:text-gray-300 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                         title="Создать заметку (Alt+N)"
                     >
@@ -143,42 +157,94 @@ export function Sidebar(props: SidebarProps) {
                             />
                         )}
 
-                        {rootFolders.length === 0 && !isCreatingRootFolder ? (
+                        {isEmptyProject ? (
                             <p className="text-xs text-gray-500 text-center px-3 mt-6">
-                                В проекте пока нет папок. Нажмите «Создать папку» сверху.
+                                В проекте пока нет папок и заметок. Создайте папку или заметку сверху.
                             </p>
                         ) : (
-                            rootFolders.map((folder) => (
-                                <FolderTreeItem
-                                    key={folder.id}
-                                    folder={folder}
-                                    allProjectFolders={props.projectFolders}
-                                    allProjectNotes={props.projectNotes}
-                                    activeNoteId={props.activeNoteId}
-                                    creatingItem={props.creatingItem}
-                                    renamingFolderId={props.renamingFolderId}
-                                    renamingNoteId={props.renamingNoteId}
-                                    draggedNoteId={draggedNoteId}
-                                    draggedFolderId={draggedFolderId}
-                                    dropTargetFolderId={dropTargetFolderId}
-                                    getFolderDropHandlers={getFolderDropHandlers}
-                                    onSaveNewNote={props.onSaveNewNote}
-                                    onSaveNewFolder={props.onSaveNewFolder}
-                                    onCancelCreate={props.onCancelCreate}
-                                    onSelectNote={props.onSelectNote}
-                                    onStartRenameFolder={props.onStartRenameFolder}
-                                    onCancelRenameFolder={props.onCancelRenameFolder}
-                                    onRenameFolder={props.onRenameFolder}
-                                    onStartRenameNote={props.onStartRenameNote}
-                                    onCancelRenameNote={props.onCancelRenameNote}
-                                    onRenameNote={props.onRenameNote}
-                                    onContextMenu={props.onContextMenu}
-                                    onNoteDragStart={handleNoteDragStart}
-                                    onNoteDragEnd={handleNoteDragEnd}
-                                    onFolderDragStart={handleFolderDragStart}
-                                    onFolderDragEnd={handleFolderDragEnd}
-                                />
-                            ))
+                            <>
+                                {rootFolders.map((folder) => (
+                                    <FolderTreeItem
+                                        key={folder.id}
+                                        folder={folder}
+                                        allProjectFolders={props.projectFolders}
+                                        allProjectNotes={props.projectNotes}
+                                        activeNoteId={props.activeNoteId}
+                                        creatingItem={props.creatingItem}
+                                        renamingFolderId={props.renamingFolderId}
+                                        renamingNoteId={props.renamingNoteId}
+                                        draggedNoteId={draggedNoteId}
+                                        draggedFolderId={draggedFolderId}
+                                        dropTargetFolderId={dropTargetFolderId}
+                                        getFolderDropHandlers={getFolderDropHandlers}
+                                        onSaveNewNote={props.onSaveNewNote}
+                                        onSaveNewFolder={props.onSaveNewFolder}
+                                        onCancelCreate={props.onCancelCreate}
+                                        onSelectNote={props.onSelectNote}
+                                        onStartRenameFolder={props.onStartRenameFolder}
+                                        onCancelRenameFolder={props.onCancelRenameFolder}
+                                        onRenameFolder={props.onRenameFolder}
+                                        onStartRenameNote={props.onStartRenameNote}
+                                        onCancelRenameNote={props.onCancelRenameNote}
+                                        onRenameNote={props.onRenameNote}
+                                        onContextMenu={props.onContextMenu}
+                                        onNoteDragStart={handleNoteDragStart}
+                                        onNoteDragEnd={handleNoteDragEnd}
+                                        onFolderDragStart={handleFolderDragStart}
+                                        onFolderDragEnd={handleFolderDragEnd}
+                                    />
+                                ))}
+
+                                {(isCreatingRootNote || rootNotes.length > 0) && (
+                                    <div className="space-y-0.5 mt-1">
+                                        {isCreatingRootNote && (
+                                            <NewItemInput
+                                                type="note"
+                                                onSave={(name) => props.onSaveNewNote(name, null)}
+                                                onCancel={props.onCancelCreate}
+                                            />
+                                        )}
+
+                                        {rootNotes.map((note) => (
+                                            <NoteItem
+                                                key={note.id}
+                                                title={note.title}
+                                                isActive={note.id === props.activeNoteId}
+                                                isRenaming={note.id === props.renamingNoteId}
+                                                isDragging={note.id === draggedNoteId}
+                                                onClick={(e) =>
+                                                    props.onSelectNote(
+                                                        note,
+                                                        e.ctrlKey || e.metaKey
+                                                    )
+                                                }
+                                                onMiddleClick={() =>
+                                                    props.onSelectNote(note, true)
+                                                }
+                                                onContextMenu={(e) =>
+                                                    props.onContextMenu(e, {
+                                                        type: 'note',
+                                                        id: note.id,
+                                                        x: e.clientX,
+                                                        y: e.clientY,
+                                                    })
+                                                }
+                                                onStartRename={() =>
+                                                    props.onStartRenameNote(note.id)
+                                                }
+                                                onRename={(newTitle) =>
+                                                    props.onRenameNote(note.id, newTitle)
+                                                }
+                                                onCancelRename={props.onCancelRenameNote}
+                                                onDragStart={(e) =>
+                                                    handleNoteDragStart(e, note.id)
+                                                }
+                                                onDragEnd={handleNoteDragEnd}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                            </>
                         )}
 
                         {isDraggingNestedFolder && (
