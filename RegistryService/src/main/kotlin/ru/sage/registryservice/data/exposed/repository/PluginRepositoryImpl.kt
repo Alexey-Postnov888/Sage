@@ -13,6 +13,11 @@ import java.time.LocalDateTime
 
 @Repository
 class PluginRepositoryImpl : PluginRepository {
+    override fun findAll(): List<Plugin> =
+        PluginsTable
+            .selectAll()
+            .map { it.toPlugin() }
+
     override fun findById(id: String): Plugin? =
         PluginsTable
             .selectAll()

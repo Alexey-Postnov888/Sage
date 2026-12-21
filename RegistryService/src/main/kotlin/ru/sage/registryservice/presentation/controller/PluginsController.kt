@@ -7,6 +7,7 @@ import ru.sage.registryservice.domain.model.PluginInstanceStatus
 import ru.sage.registryservice.domain.usecase.GetPluginCapabilitiesUseCase
 import ru.sage.registryservice.domain.usecase.GetPluginInstancesUseCase
 import ru.sage.registryservice.domain.usecase.GetPluginUseCase
+import ru.sage.registryservice.domain.usecase.GetPluginsUseCase
 import ru.sage.registryservice.domain.usecase.RegisterPluginUseCase
 import ru.sage.registryservice.presentation.mapper.toPluginRegistration
 import ru.sage.registryservice.presentation.mapper.toPresentation
@@ -21,7 +22,8 @@ class PluginsController(
     private val registerPluginUseCase: RegisterPluginUseCase,
     private val getPluginUseCase: GetPluginUseCase,
     private val getPluginInstancesUseCase: GetPluginInstancesUseCase,
-    private val getPluginCapabilitiesUseCase: GetPluginCapabilitiesUseCase
+    private val getPluginCapabilitiesUseCase: GetPluginCapabilitiesUseCase,
+    private val getPluginsUseCase: GetPluginsUseCase
 ) {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
@@ -40,6 +42,10 @@ class PluginsController(
 
         return registerPluginUseCase(registration).toPresentation()
     }
+
+    @GetMapping
+    fun getAllPlugins(): List<PluginResponse> =
+        getPluginsUseCase().map { it.toPresentation() }
 
     @GetMapping("/{pluginId}")
     fun getPlugin(@PathVariable pluginId: String): PluginResponse =
