@@ -1,4 +1,10 @@
 import { useState } from 'react';
+import { request } from '../api/request';
+
+interface SummarizeResponse {
+    summary?: string;
+    result?: string;
+}
 
 export function useAssistant() {
     const [isSummarizing, setIsSummarizing] = useState(false);
@@ -10,20 +16,13 @@ export function useAssistant() {
 
         setIsSummarizing(true);
         try {
-            // Обращаемся через прокси Vite
-            const response = await fetch('/api/summarize', {
+            const data = await request<SummarizeResponse>('/api/summarize', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ text }),
             });
 
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`Ошибка сервера: ${response.status} ${errorText}`);
-            }
-
-            const data = await response.json();
-            return data.summary || data.result || 'Не удалось получить результат.';
+            return data?.summary || data?.result || 'Не удалось получить результат.';
         } finally {
             setIsSummarizing(false);
         }
