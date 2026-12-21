@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { Plus, FolderPlus, Loader2 } from 'lucide-react';
+import { Plus, FolderPlus, Loader2, Puzzle } from 'lucide-react';
 import type { Folder, MenuContext, Note, Project, Workspace } from '../../types';
 import { useNoteDragAndDrop } from '../../hooks/useNoteDragAndDrop';
 import { getRootFolders } from '../../utils/folderTree';
@@ -47,6 +47,7 @@ interface SidebarProps {
     onCancelRenameFolder: () => void;
     onRenameFolder: (id: string, newTitle: string) => void;
     onContextMenu: (e: MouseEvent, context: MenuContext) => void;
+    onOpenPlugins: () => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -97,6 +98,14 @@ export function Sidebar(props: SidebarProps) {
                     <span className="text-gray-500">✦</span> Sage
                 </h2>
                 <div className="flex items-center gap-1">
+                    <button
+                        type="button"
+                        onClick={props.onOpenPlugins}
+                        className="p-1 bg-transparent hover:bg-[#2a2a2a] text-gray-500 hover:text-gray-300 rounded transition-colors"
+                        title="Плагины"
+                    >
+                        <Puzzle size={16} />
+                    </button>
                     <button
                         type="button"
                         disabled={!props.activeProjectId}

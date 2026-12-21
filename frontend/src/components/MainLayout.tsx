@@ -4,6 +4,7 @@ import { SidebarContainer, type SidebarContainerHandle } from './sidebar/Sidebar
 import { WorkspaceContainer } from './workspace/WorkspaceContainer';
 import { ChatContainer, type ChatContainerHandle } from './chat/ChatContainer';
 import { ConfirmModal } from './common/ConfirmModal';
+import { PluginsModal } from './plugins/PluginsModal';
 import { useNotes } from '../hooks/useNotes';
 import { useSplitLayout } from '../hooks/useSplitLayout';
 import { useChat } from '../hooks/useChat';
@@ -13,6 +14,7 @@ import type { Note } from '../types';
 
 export function MainLayout() {
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const [isPluginsOpen, setIsPluginsOpen] = useState(false);
     const [voiceFolderId, setVoiceFolderId] = useState<string | null>(null);
     const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
 
@@ -83,7 +85,7 @@ export function MainLayout() {
             onRedo: notesState.redo,
             onSave: () => void notesState.saveNow(),
         },
-        !!noteToDelete
+        !!noteToDelete || isPluginsOpen
     );
 
     useEffect(() => {
@@ -117,6 +119,7 @@ export function MainLayout() {
                 onChatVoiceStart={(folderId) => void handleChatVoiceStart(folderId)}
                 onSummarize={handleTriggerSummarize}
                 onOcr={handleTriggerOcr}
+                onOpenPlugins={() => setIsPluginsOpen(true)}
             />
 
             <WorkspaceContainer
@@ -138,6 +141,11 @@ export function MainLayout() {
                 voiceFolderId={voiceFolderId}
                 onResetVoiceFolderId={() => setVoiceFolderId(null)}
                 onOpenNote={(noteId) => splitLayout.openNoteInActivePane(noteId, { newTab: true })}
+            />
+
+            <PluginsModal
+                isOpen={isPluginsOpen}
+                onClose={() => setIsPluginsOpen(false)}
             />
 
             <ConfirmModal

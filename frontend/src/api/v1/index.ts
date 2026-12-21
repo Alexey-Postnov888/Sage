@@ -4,3 +4,11 @@ export { projectApi } from './projectApi';
 export { folderApi } from './folderApi';
 export { noteApi } from './noteApi';
 export { projectMemberApi } from './projectMemberApi';
+export {
+    pluginApi,
+    type PluginResponse,
+    type PluginCapabilityResponse,
+    type PluginInstanceResponse,
+    type PluginInstanceStatus,
+    type PluginDetails,
+} from './pluginApi';

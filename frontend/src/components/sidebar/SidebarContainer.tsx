@@ -18,6 +18,7 @@ interface SidebarContainerProps {
     onChatVoiceStart: (folderId?: string | null) => void;
     onSummarize: () => void;
     onOcr: () => void;
+    onOpenPlugins: () => void;
 }
 
 type PendingDeletion =
@@ -28,7 +29,15 @@ type PendingDeletion =
 
 export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContainerProps>(
     function SidebarContainer(
-        { notesState, onOpenNote, onOpenNoteInSplit, onChatVoiceStart, onSummarize, onOcr },
+        {
+            notesState,
+            onOpenNote,
+            onOpenNoteInSplit,
+            onChatVoiceStart,
+            onSummarize,
+            onOcr,
+            onOpenPlugins,
+        },
         ref
     ) {
         const {
@@ -309,6 +318,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     onCancelRenameFolder={() => setRenamingFolderId(null)}
                     onRenameFolder={(id, newTitle) => void renameFolder(id, newTitle)}
                     onContextMenu={handleContextMenu}
+                    onOpenPlugins={onOpenPlugins}
                 />
 
                 {menuContext && (

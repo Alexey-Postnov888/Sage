@@ -11,6 +11,7 @@ const targets = {
   voice: isDocker ? 'http://voice-service:8000' : 'http://localhost:8086',
   summary: isDocker ? 'http://summary-service:8080' : 'http://localhost:8084',
   ocr: isDocker ? 'http://ocr-service:8080' : 'http://localhost:8089',
+  registry: isDocker ? 'http://registry-service:8080' : 'http://localhost:8085',
 }
 
 export default defineConfig({
@@ -27,6 +28,15 @@ export default defineConfig({
       },
       '/api/v1/executions': {
         target: targets.command,
+        changeOrigin: true,
+      },
+
+      '/api/v1/plugins': {
+        target: targets.registry,
+        changeOrigin: true,
+      },
+      '/api/v1/capabilities': {
+        target: targets.registry,
         changeOrigin: true,
       },
 
