@@ -31,6 +31,19 @@ interface NoteHistory {
     future: string[];
 }
 
+function dedupeById<T extends { id: string }>(items: T[]): T[] {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+    });
+}
+
+function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
+    return items.some((existing) => existing.id === item.id) ? items : [...items, item];
+}
+
 function readStorage(key: string): string | null {
     try {
         return localStorage.getItem(key);
@@ -337,16 +350,17 @@ export function useNotes() {
 
         const failedSections: string[] = [];
 
-        const mappedWorkspaces: Workspace[] =
+        const mappedWorkspaces: Workspace[] = dedupeById(
             wsRes.status === 'fulfilled' && Array.isArray(wsRes.value)
                 ? wsRes.value.map((w) => ({
                     id: w.id,
                     title: w.title || 'Без названия',
                     userId: w.userId,
                 }))
-                : (failedSections.push('воркспейсы'), workspacesRef.current);
+                : (failedSections.push('воркспейсы'), workspacesRef.current)
+        );
 
-        const mappedProjects: Project[] =
+        const mappedProjects: Project[] = dedupeById(
             projRes.status === 'fulfilled' && Array.isArray(projRes.value)
                 ? projRes.value.map((p) => ({
                     id: p.id,
@@ -354,9 +368,10 @@ export function useNotes() {
                     title: p.title || 'Без названия',
                     userId: p.userId,
                 }))
-                : (failedSections.push('проекты'), projectsRef.current);
+                : (failedSections.push('проекты'), projectsRef.current)
+        );
 
-        const mappedFolders: Folder[] =
+        const mappedFolders: Folder[] = dedupeById(
             folderRes.status === 'fulfilled' && Array.isArray(folderRes.value)
                 ? folderRes.value.map((f) => ({
                     id: f.id,
@@ -365,11 +380,12 @@ export function useNotes() {
                     title: f.title || 'Без названия',
                     userId: f.userId,
                 }))
-                : (failedSections.push('папки'), foldersRef.current);
+                : (failedSections.push('папки'), foldersRef.current)
+        );
 
         const folderTitleMap = new Map(mappedFolders.map((f) => [f.id, f.title]));
 
-        const mappedNotes: Note[] =
+        const mappedNotes: Note[] = dedupeById(
             noteRes.status === 'fulfilled' && Array.isArray(noteRes.value)
                 ? noteRes.value
                     .filter((n) => n.title || n.text)
@@ -385,7 +401,8 @@ export function useNotes() {
                             folder: folderTitleMap.get(resolvedFolderId) || ROOT_FOLDER_NAME,
                         };
                     })
-                : (failedSections.push('заметки'), notesRef.current);
+                : (failedSections.push('заметки'), notesRef.current)
+        );
 
         if (failedSections.length > 0) {
             setError(`Не удалось загрузить: ${failedSections.join(', ')}.`);
@@ -418,6 +435,12 @@ export function useNotes() {
             }
         }
 
+        // Синхронно обновляем refs, чтобы код сразу после await fetchData() видел актуальные списки
+        workspacesRef.current = mappedWorkspaces;
+        projectsRef.current = mappedProjects;
+        foldersRef.current = mappedFolders;
+        notesRef.current = mappedNotes;
+
         setWorkspaces(mappedWorkspaces);
         setProjects(mappedProjects);
         setFolders(mappedFolders);
@@ -427,6 +450,7 @@ export function useNotes() {
             mappedWorkspaces.find((w) => w.id === activeWorkspaceIdRef.current)?.id ??
             mappedWorkspaces[0]?.id ??
             null;
+        activeWorkspaceIdRef.current = nextWorkspaceId;
         setActiveWorkspaceId(nextWorkspaceId);
 
         const wsProjects = mappedProjects.filter((p) => p.workspaceId === nextWorkspaceId);
@@ -434,6 +458,7 @@ export function useNotes() {
             wsProjects.find((p) => p.id === activeProjectIdRef.current)?.id ??
             wsProjects[0]?.id ??
             null;
+        activeProjectIdRef.current = nextProjectId;
         setActiveProjectId(nextProjectId);
 
         if (restoreInitial && mappedNotes.length > 0 && !activeNoteId) {
@@ -469,14 +494,19 @@ export function useNotes() {
     }, [activeNoteId, isLoading]);
 
     const selectWorkspace = useCallback((workspaceId: string) => {
+        activeWorkspaceIdRef.current = workspaceId;
         setActiveWorkspaceId(workspaceId);
         const wsProjects = projectsRef.current.filter((p) => p.workspaceId === workspaceId);
-        setActiveProjectId(wsProjects[0]?.id ?? null);
+        const nextProjectId = wsProjects[0]?.id ?? null;
+        activeProjectIdRef.current = nextProjectId;
+        setActiveProjectId(nextProjectId);
     }, []);
 
     const selectProject = useCallback((projectId: string) => {
         const target = projectsRef.current.find((p) => p.id === projectId);
         if (!target) return;
+        activeWorkspaceIdRef.current = target.workspaceId;
+        activeProjectIdRef.current = target.id;
         setActiveWorkspaceId(target.workspaceId);
         setActiveProjectId(target.id);
     }, []);
@@ -608,9 +638,11 @@ export function useNotes() {
                     : null);
 
             if (created) {
-                if (!workspacesRef.current.some((w) => w.id === created.id)) {
-                    setWorkspaces((prev) => [...prev, created]);
-                }
+                setWorkspaces((prev) => {
+                    const next = upsertById(prev, created);
+                    workspacesRef.current = next;
+                    return next;
+                });
                 selectWorkspace(created.id);
             }
 
@@ -680,9 +712,13 @@ export function useNotes() {
                     : null);
 
             if (created) {
-                if (!projectsRef.current.some((p) => p.id === created.id)) {
-                    setProjects((prev) => [...prev, created]);
-                }
+                setProjects((prev) => {
+                    const next = upsertById(prev, created);
+                    projectsRef.current = next;
+                    return next;
+                });
+                activeWorkspaceIdRef.current = created.workspaceId;
+                activeProjectIdRef.current = created.id;
                 setActiveWorkspaceId(created.workspaceId);
                 setActiveProjectId(created.id);
             }
@@ -747,13 +783,30 @@ export function useNotes() {
             const result = await folderCommands.create(targetProjectId, parentId, trimmed);
             await fetchData();
 
-            return (
+            const created =
                 (result?.id
                     ? foldersRef.current.find((f) => f.id === result.id)
                     : undefined) ??
                 foldersRef.current.find((f) => !existingIds.has(f.id)) ??
-                null
-            );
+                (result?.id
+                    ? {
+                        id: result.id,
+                        projectId: targetProjectId,
+                        parentId,
+                        title: result.title || trimmed,
+                        userId: result.userId,
+                    }
+                    : null);
+
+            if (created) {
+                setFolders((prev) => {
+                    const next = upsertById(prev, created);
+                    foldersRef.current = next;
+                    return next;
+                });
+            }
+
+            return created;
         } catch (err) {
             console.error('Ошибка создания папки:', err);
             setError(getErrorMessage(err, 'Не удалось создать папку.'));
@@ -904,10 +957,26 @@ export function useNotes() {
                 updatedNotes.find(
                     (n) => n.title === trimmed && n.folderId === targetFolder!.id
                 ) ??
-                null;
+                (result?.id
+                    ? {
+                        id: result.id,
+                        projectId: targetFolder.projectId,
+                        folderId: targetFolder.id,
+                        title: result.title || trimmed,
+                        content: result.text ?? initialText,
+                        folder: targetFolder.title,
+                    }
+                    : null);
 
-            if (createdNote && options?.select) {
-                setActiveNoteId(createdNote.id);
+            if (createdNote) {
+                setNotes((prev) => {
+                    const next = upsertById(prev, createdNote);
+                    notesRef.current = next;
+                    return next;
+                });
+                if (options?.select) {
+                    setActiveNoteId(createdNote.id);
+                }
             }
 
             return createdNote;
@@ -925,7 +994,8 @@ export function useNotes() {
         try {
             await noteCommands.delete(id);
             const remainingNotes = notesRef.current.filter((n) => n.id !== id);
-            setNotes(remainingNotes);
+            notesRef.current = remainingNotes;
+            setNotes((prev) => prev.filter((n) => n.id !== id));
 
             if (id in draftsRef.current) {
                 const nextDrafts = { ...draftsRef.current };
