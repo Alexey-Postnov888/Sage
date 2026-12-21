@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { SidebarContainer, type SidebarContainerHandle } from './sidebar/SidebarContainer';
 import { WorkspaceContainer } from './workspace/WorkspaceContainer';
@@ -58,15 +58,67 @@ export function MainLayout() {
         },
     });
 
-    const handleTriggerSummarize = () => {
-        setIsChatOpen(true);
-        chatRef.current?.triggerSummarize();
-    };
+    const handleTriggerSummarize = useCallback(
+        (noteId?: string) => {
+            setIsChatOpen(true);
 
-    const handleTriggerOcr = () => {
-        setIsChatOpen(true);
-        chatRef.current?.triggerOcr();
-    };
+            const targetNote = noteId
+                ? notesState.notes.find((n) => n.id === noteId) ?? null
+                : notesState.activeNote;
+
+            if (noteId && targetNote && notesState.activeNoteId !== noteId) {
+                notesState.setActiveNoteId(noteId);
+                void notesState.flushNoteSave(noteId);
+            }
+
+            const trigger = () => {
+                const chatHandle = chatRef.current as
+                    | (ChatContainerHandle & {
+                    triggerSummarize: (targetNoteId?: string) => void;
+                })
+                    | null;
+                chatHandle?.triggerSummarize(targetNote?.id ?? noteId);
+            };
+
+            if (noteId && notesState.activeNoteId !== noteId) {
+                window.requestAnimationFrame(trigger);
+            } else {
+                trigger();
+            }
+        },
+        [notesState]
+    );
+
+    const handleTriggerOcr = useCallback(
+        (noteId?: string) => {
+            setIsChatOpen(true);
+
+            const targetNote = noteId
+                ? notesState.notes.find((n) => n.id === noteId) ?? null
+                : notesState.activeNote;
+
+            if (noteId && targetNote && notesState.activeNoteId !== noteId) {
+                notesState.setActiveNoteId(noteId);
+                void notesState.flushNoteSave(noteId);
+            }
+
+            const trigger = () => {
+                const chatHandle = chatRef.current as
+                    | (ChatContainerHandle & {
+                    triggerOcr: (targetNoteId?: string) => void;
+                })
+                    | null;
+                chatHandle?.triggerOcr(targetNote?.id ?? noteId);
+            };
+
+            if (noteId && notesState.activeNoteId !== noteId) {
+                window.requestAnimationFrame(trigger);
+            } else {
+                trigger();
+            }
+        },
+        [notesState]
+    );
 
     useHotkeys(
         {
@@ -79,8 +131,8 @@ export function MainLayout() {
                     setNoteToDelete(notesState.activeNote);
                 }
             },
-            onSummarize: handleTriggerSummarize,
-            onOcr: handleTriggerOcr,
+            onSummarize: () => handleTriggerSummarize(notesState.activeNote?.id),
+            onOcr: () => handleTriggerOcr(notesState.activeNote?.id),
             onUndo: notesState.undo,
             onRedo: notesState.redo,
             onSave: () => void notesState.saveNow(),

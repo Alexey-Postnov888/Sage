@@ -16,8 +16,8 @@ interface SidebarContainerProps {
     onOpenNote: (noteId: string, options?: { newTab?: boolean }) => void;
     onOpenNoteInSplit: (noteId: string, direction: SplitDirection) => void;
     onChatVoiceStart: (folderId?: string | null) => void;
-    onSummarize: () => void;
-    onOcr: () => void;
+    onSummarize: (noteId?: string) => void;
+    onOcr: (noteId?: string) => void;
     onOpenPlugins: () => void;
 }
 
@@ -51,6 +51,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             activeProjectId,
             defaultFolderId,
             activeNoteId,
+            setActiveNoteId,
             isLoading,
             selectWorkspace,
             selectProject,
@@ -142,6 +143,18 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             await createFolder(title, parentId);
         };
 
+        const handleSummarizeNote = (noteId: string) => {
+            setActiveNoteId(noteId);
+            onOpenNote(noteId);
+            onSummarize(noteId);
+        };
+
+        const handleOcrNote = (noteId: string) => {
+            setActiveNoteId(noteId);
+            onOpenNote(noteId);
+            onOcr(noteId);
+        };
+
         const getMenuItems = (): MenuItem[] => {
             if (!menuContext) return [];
 
@@ -168,8 +181,16 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     items.push({ label: '---', onClick: () => {} });
                 }
                 items.push(
-                    { label: 'Суммаризировать', shortcut: 'Alt+S', onClick: onSummarize },
-                    { label: 'Распознать (OCR)', shortcut: 'Alt+O', onClick: onOcr }
+                    {
+                        label: 'Суммаризировать',
+                        shortcut: 'Alt+S',
+                        onClick: () => onSummarize(activeNoteId ?? undefined),
+                    },
+                    {
+                        label: 'Распознать (OCR)',
+                        shortcut: 'Alt+O',
+                        onClick: () => onOcr(activeNoteId ?? undefined),
+                    }
                 );
                 return items;
             }
@@ -188,6 +209,17 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     { label: 'Открыть снизу', onClick: () => onOpenNoteInSplit(note.id, 'column') },
                     { label: '---', onClick: () => {} },
                     { label: 'Переименовать', onClick: () => handleStartRenameNote(note.id) },
+                    { label: '---', onClick: () => {} },
+                    {
+                        label: 'Суммаризировать',
+                        shortcut: 'Alt+S',
+                        onClick: () => handleSummarizeNote(note.id),
+                    },
+                    {
+                        label: 'Распознать (OCR)',
+                        shortcut: 'Alt+O',
+                        onClick: () => handleOcrNote(note.id),
+                    },
                     { label: '---', onClick: () => {} },
                     {
                         label: 'Удалить',

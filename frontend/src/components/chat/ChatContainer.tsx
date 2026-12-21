@@ -27,13 +27,13 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
         { isOpen, onClose, notesState, voice, chat, voiceFolderId, onResetVoiceFolderId, onOpenNote },
         ref
     ) {
-        const { notes, defaultFolderId, createNote, saveContent } = notesState;
+        const { defaultFolderId, activeNote, getNoteContent, saveContent } = notesState;
         const { summarizeText, isSummarizing } = useAssistant();
         const { isOcrLoading, uploadAndRecognize } = useOcr();
-        const [isCreatingOcrNote, setIsCreatingOcrNote] = useState(false);
+        const [isApplyingOcr, setIsApplyingOcr] = useState(false);
         const ocrInputRef = useRef<HTMLInputElement>(null);
 
-        const isOcrBusy = isCreatingOcrNote || isOcrLoading;
+        const isOcrBusy = isApplyingOcr || isOcrLoading;
         const isChatRecording = voice.isRecording && voice.activeTarget === 'chat';
         const isChatVoiceLoading = voice.isRecognizing && voice.activeTarget === 'chat';
         const isChatVoiceDisabled = voice.activeTarget !== null && voice.activeTarget !== 'chat';
@@ -94,63 +94,55 @@ export const ChatContainer = forwardRef<ChatContainerHandle, ChatContainerProps>
         const handleOcrFilesFromChat = async (files: File[]) => {
             if (files.length === 0 || isOcrBusy) return;
 
+            if (!activeNote) {
+                chat.addMessage('assistant', 'Откройте заметку, чтобы добавить в неё распознанный текст.');
+                return;
+            }
+
+            const targetNote = activeNote;
             const userLabel =
                 files.length === 1
                     ? `Распознать файл: ${files[0].name}`
                     : `Обработать файлы (${files.length} шт.): ${files.map((f) => f.name).join(', ')}`;
 
             chat.addMessage('user', userLabel);
-            chat.addMessage('assistant', 'Создаю новую заметку и обрабатываю файлы...');
-            setIsCreatingOcrNote(true);
+            chat.addMessage('assistant', `Обрабатываю файлы для заметки "${targetNote.title}"...`);
+            setIsApplyingOcr(true);
 
             try {
-                const baseTitle = 'Новая заметка';
-                let finalTitle = baseTitle;
-                let counter = 1;
-                while (notes.some((n) => n.title === finalTitle)) {
-                    finalTitle = `${baseTitle} (${counter})`;
-                    counter++;
-                }
+                onOpenNote(targetNote.id);
 
-                const newNote = await createNote(finalTitle, defaultFolderId, '', { select: false });
-                if (!newNote) {
-                    chat.addMessage('assistant', 'Ошибка: не удалось создать заметку.');
-                    return;
-                }
-
-                onOpenNote(newNote.id);
-
-                let finalContent = '';
+                let finalContent = getNoteContent(targetNote.id);
 
                 for (const file of files) {
-                    const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, newNote.id);
+                    const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, targetNote.id);
                     if (!fileData) {
                         chat.addMessage('assistant', `Ошибка: файл "${file.name}" не найден на сервере.`);
                         continue;
                     }
 
                     const attachmentMarkdown = buildAttachmentMarkdown(fileData, text);
-                    finalContent = finalContent
+                    finalContent = finalContent.trim()
                         ? `${finalContent}\n\n${attachmentMarkdown}`
                         : attachmentMarkdown;
 
-                    await saveContent(newNote.id, finalContent, finalTitle);
+                    await saveContent(targetNote.id, finalContent, targetNote.title);
 
                     if (ocrError) {
-                        chat.addMessage('assistant', `Файл "${fileData.filename}" добавлен в "${finalTitle}", но OCR завершился с ошибкой: ${ocrError}`);
+                        chat.addMessage('assistant', `Файл "${fileData.filename}" добавлен в "${targetNote.title}", но OCR завершился с ошибкой: ${ocrError}`);
                     } else if (isOcrSupported && text) {
-                        chat.addMessage('assistant', `Текст из "${fileData.filename}" распознан и сохранён в заметке "${finalTitle}"!`);
+                        chat.addMessage('assistant', `Текст из "${fileData.filename}" распознан и добавлен в заметку "${targetNote.title}"!`);
                     } else if (isOcrSupported) {
-                        chat.addMessage('assistant', `Файл "${fileData.filename}" добавлен в "${finalTitle}", но текст не найден.`);
+                        chat.addMessage('assistant', `Файл "${fileData.filename}" добавлен в "${targetNote.title}", но текст не найден.`);
                     } else {
-                        chat.addMessage('assistant', `Файл "${fileData.filename}" прикреплён в заметке "${finalTitle}".`);
+                        chat.addMessage('assistant', `Файл "${fileData.filename}" прикреплён в заметке "${targetNote.title}".`);
                     }
                 }
             } catch (e: unknown) {
                 const message = e instanceof Error ? e.message : 'Неизвестная ошибка';
                 chat.addMessage('assistant', `Ошибка: ${message}`);
             } finally {
-                setIsCreatingOcrNote(false);
+                setIsApplyingOcr(false);
             }
         };
 
