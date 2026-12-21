@@ -1,11 +1,12 @@
 import { request } from '../request';
 import type { FolderDto } from '../commands/commandTypes';
+import {DEFAULT_USER_ID} from "../constants.ts";
 
 const FOLDERS_BASE_URL = '/api/v1/folders';
 
 export const folderApi = {
-    getAll: (): Promise<FolderDto[]> =>
-        request<FolderDto[]>(`${FOLDERS_BASE_URL}/`, { method: 'GET' }),
+    getAll: (userId: string = DEFAULT_USER_ID): Promise<FolderDto[]> =>
+        request<FolderDto[]>(`${FOLDERS_BASE_URL}/?userId=${encodeURIComponent(userId)}`, { method: 'GET' }),
 
     getById: (folderId: string): Promise<FolderDto> =>
         request<FolderDto>(`${FOLDERS_BASE_URL}/${folderId}`, { method: 'GET' }),

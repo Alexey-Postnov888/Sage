@@ -151,14 +151,17 @@ public class CommandController {
                 break;
 
             case "create.folder":
-                commandExecutor.execute(() ->
-                        commandUseCase.createFolder(
+                commandExecutor.execute(() -> {
+                    String parentId = request.payload().get("parentId").asText();
+                    UUID pId = parentId.isBlank() ? null : UUID.fromString(parentId);
+                    commandUseCase.createFolder(
                                 request.executionId(),
                                 UUID.fromString(request.payload().get("projectId").asText()),
-                                UUID.fromString(request.payload().get("parentId").asText()),
+                                pId,
                                 request.payload().get("userId").asString(),
                                 request.payload().get("title").asString()
-                        )
+                        );
+                }
                 );
                 break;
 
@@ -181,14 +184,17 @@ public class CommandController {
                 break;
 
             case "update.folder":
-                commandExecutor.execute(() ->
-                        commandUseCase.updateFolder(
+                commandExecutor.execute(() -> {
+                    String parentId = request.payload().get("parentId").asText();
+                    UUID pId = parentId.isBlank() ? null : UUID.fromString(parentId);
+                    commandUseCase.updateFolder(
                                 request.executionId(),
                                 UUID.fromString(request.payload().get("projectId").asText()),
-                                UUID.fromString(request.payload().get("parentId").asText()),
+                                pId,
                                 request.payload().get("title").asString(),
                                 UUID.fromString(request.payload().get("id").asText())
-                        )
+                        );
+                }
                 );
                 break;
 
@@ -212,15 +218,18 @@ public class CommandController {
                 break;
 
             case "create.note":
-                commandExecutor.execute(() ->
-                        commandUseCase.createNote(
+                commandExecutor.execute(() -> {
+                    String folderId = request.payload().get("folderId").asText();
+                    UUID fId = folderId.isBlank() ? null : UUID.fromString(folderId);
+                    commandUseCase.createNote(
                                 request.executionId(),
                                 UUID.fromString(request.payload().get("projectId").asText()),
-                                UUID.fromString(request.payload().get("folderId").asText()),
+                                fId,
                                 request.payload().get("userId").asString(),
                                 request.payload().get("title").asString(),
                                 request.payload().get("text").asString()
-                        )
+                        );
+                }
                 );
                 break;
 
@@ -243,15 +252,18 @@ public class CommandController {
                 break;
 
             case "update.note":
-                commandExecutor.execute(() ->
-                        commandUseCase.updateNote(
+                commandExecutor.execute(() -> {
+                            String folderId = request.payload().get("folderId").asText();
+                            UUID fId = folderId.isBlank() ? null : UUID.fromString(folderId);
+                    commandUseCase.updateNote(
                                 request.executionId(),
                                 UUID.fromString(request.payload().get("projectId").asText()),
-                                UUID.fromString(request.payload().get("folderId").asText()),
+                                fId,
                                 request.payload().get("title").asString(),
                                 request.payload().get("text").asString(),
                                 UUID.fromString(request.payload().get("id").asText())
-                        )
+                        );
+                }
                 );
                 break;
 

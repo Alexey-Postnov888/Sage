@@ -1,11 +1,12 @@
 import { request } from '../request';
 import type { NoteDto } from '../commands/commandTypes';
+import {DEFAULT_USER_ID} from "../constants.ts";
 
 const NOTES_BASE_URL = '/api/v1/notes';
 
 export const noteApi = {
-    getAll: (): Promise<NoteDto[]> =>
-        request<NoteDto[]>(`${NOTES_BASE_URL}/`, { method: 'GET' }),
+    getAll: (userId: string = DEFAULT_USER_ID): Promise<NoteDto[]> =>
+        request<NoteDto[]>(`${NOTES_BASE_URL}/?userId=${encodeURIComponent(userId)}`, { method: 'GET' }),
 
     getById: (noteId: string): Promise<NoteDto> =>
         request<NoteDto>(`${NOTES_BASE_URL}/${noteId}`, { method: 'GET' }),
