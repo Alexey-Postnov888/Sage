@@ -9,7 +9,7 @@ import ru.sage.summaryservice.service.Summarizer;
 @PluginDefinition(
         id = "summary-plugin",
         name = "Summary Plugin",
-        version = "0.0.1",
+        version = "1.0.0",
         description = "Summary Information with AI"
 )
 public class SummaryPlugin {
