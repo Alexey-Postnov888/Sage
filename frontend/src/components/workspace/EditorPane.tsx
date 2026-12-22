@@ -17,10 +17,12 @@ interface EditorPaneProps {
     isMaxPanes: boolean;
     isTopRightPane: boolean;
     isChatOpen: boolean;
+    isLinksPanelOpen: boolean;
     notesState: ReturnType<typeof useNotes>;
     isRecording: boolean;
     isVoiceLoading: boolean;
     isVoiceDisabled: boolean;
+    getNoteLinkCount: (noteId: string) => number;
     onFocusPane: () => void;
     onSelectTab: (tabId: string) => void;
     onCloseTab: (tabId: string) => void;
@@ -32,6 +34,9 @@ interface EditorPaneProps {
     ) => void;
     onClosePane: () => void;
     onToggleChat: () => void;
+    onToggleLinksPanel: () => void;
+    onOpenLinkModal: (noteId: string) => void;
+    onShowNoteInGraph: (noteId: string) => void;
     onOpenNoteInPane: (noteId: string, options?: { newTab?: boolean }) => void;
     onCreateNoteInPane: () => void;
     onRecordVoice: (paneId: string, noteId: string) => void;
@@ -45,10 +50,12 @@ export function EditorPane({
                                isMaxPanes,
                                isTopRightPane,
                                isChatOpen,
+                               isLinksPanelOpen,
                                notesState,
                                isRecording,
                                isVoiceLoading,
                                isVoiceDisabled,
+                               getNoteLinkCount,
                                onFocusPane,
                                onSelectTab,
                                onCloseTab,
@@ -56,6 +63,9 @@ export function EditorPane({
                                onSplit,
                                onClosePane,
                                onToggleChat,
+                               onToggleLinksPanel,
+                               onOpenLinkModal,
+                               onShowNoteInGraph,
                                onOpenNoteInPane,
                                onCreateNoteInPane,
                                onRecordVoice,
@@ -97,10 +107,16 @@ export function EditorPane({
             addMessage('assistant', `Загружаю файл "${file.name}"...`);
 
             try {
-                const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(file, noteId);
+                const { fileData, text, isOcrSupported, ocrError } = await uploadAndRecognize(
+                    file,
+                    noteId
+                );
 
                 if (!fileData) {
-                    addMessage('assistant', `Ошибка: не удалось получить данные файла "${file.name}".`);
+                    addMessage(
+                        'assistant',
+                        `Ошибка: не удалось получить данные файла "${file.name}".`
+                    );
                     continue;
                 }
 
@@ -132,7 +148,8 @@ export function EditorPane({
                     addMessage('assistant', `Файл "${fileData.filename}" прикреплён и сохранён.`);
                 }
             } catch (e: unknown) {
-                const message = e instanceof Error ? e.message : 'Не удалось загрузить файл.';
+                const message =
+                    e instanceof Error ? e.message : 'Не удалось загрузить файл.';
                 addMessage('assistant', `Ошибка ("${file.name}"): ${message}`);
             }
         }
@@ -155,6 +172,7 @@ export function EditorPane({
                 isMaxPanes={isMaxPanes}
                 isTopRightPane={isTopRightPane}
                 isChatOpen={isChatOpen}
+                isLinksPanelOpen={isLinksPanelOpen}
                 isTabDropTarget={dropZone === 'tab'}
                 notes={notesState.notes}
                 isNoteDirty={notesState.isNoteDirty}
@@ -164,6 +182,7 @@ export function EditorPane({
                 onSplit={(dir) => onSplit(dir)}
                 onClosePane={onClosePane}
                 onToggleChat={onToggleChat}
+                onToggleLinksPanel={onToggleLinksPanel}
                 onTabBarDragOver={handleTabBarDragOver}
                 onTabBarDrop={handleTabBarDrop}
             />
@@ -182,7 +201,10 @@ export function EditorPane({
                             folder={notesState.getNoteBreadcrumb(note)}
                             title={note.title}
                             isPaneActive={isPaneActive}
+                            linkCount={getNoteLinkCount(noteId)}
                             onRename={(newTitle) => void notesState.renameNote(noteId, newTitle)}
+                            onOpenLinkModal={() => onOpenLinkModal(noteId)}
+                            onShowInGraph={() => onShowNoteInGraph(noteId)}
                         />
                         <RichNoteEditor
                             content={content}
@@ -201,12 +223,18 @@ export function EditorPane({
                             isRecording={isRecording}
                             isVoiceLoading={isVoiceLoading}
                             isVoiceDisabled={isVoiceDisabled}
-                            onDownloadError={(msg) => addMessage('assistant', `Ошибка скачивания: ${msg}`)}
+                            onDownloadError={(msg) =>
+                                addMessage('assistant', `Ошибка скачивания: ${msg}`)
+                            }
                         />
                     </>
                 ) : (
                     <EmptyTabView
-                        notes={notesState.projectNotes.length > 0 ? notesState.projectNotes : notesState.notes}
+                        notes={
+                            notesState.projectNotes.length > 0
+                                ? notesState.projectNotes
+                                : notesState.notes
+                        }
                         onSelectNote={(selectedId) => onOpenNoteInPane(selectedId)}
                         onCreateNote={onCreateNoteInPane}
                     />

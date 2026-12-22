@@ -1,20 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { SidebarContainer, type SidebarContainerHandle } from './sidebar/SidebarContainer';
 import { WorkspaceContainer } from './workspace/WorkspaceContainer';
 import { ChatContainer, type ChatContainerHandle } from './chat/ChatContainer';
 import { ConfirmModal } from './common/ConfirmModal';
 import { PluginsModal } from './plugins/PluginsModal';
+import { GraphsWorkspaceView } from './graphs/GraphsWorkspaceView';
+import { NoteLinksPanel } from './graphs/NoteLinksPanel';
+import { LinkNotesModal } from './graphs/LinkNotesModal';
 import { useNotes } from '../hooks/useNotes';
+import { useNoteLinks } from '../hooks/useNoteLinks';
 import { useSplitLayout } from '../hooks/useSplitLayout';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { useHotkeys } from '../hooks/useHotkeys';
+import { extractWikiLinkTargets, getNoteConnections } from '../utils/graphLinks';
+import type { SplitDirection } from '../utils/layoutTree';
 import type { Note } from '../types';
 
 export function MainLayout() {
     const [isChatOpen, setIsChatOpen] = useState(false);
     const [isPluginsOpen, setIsPluginsOpen] = useState(false);
+    const [isGraphOpen, setIsGraphOpen] = useState(false);
+    const [isLinksPanelOpen, setIsLinksPanelOpen] = useState(false);
+    const [graphSelectedNoteId, setGraphSelectedNoteId] = useState<string | null>(null);
+    const [linkModalNoteId, setLinkModalNoteId] = useState<string | null>(null);
     const [voiceFolderId, setVoiceFolderId] = useState<string | null>(null);
     const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
 
@@ -22,6 +32,7 @@ export function MainLayout() {
     const chatRef = useRef<ChatContainerHandle>(null);
 
     const notesState = useNotes();
+    const noteLinks = useNoteLinks(notesState.activeProjectId);
     const voice = useVoiceRecorder();
 
     const splitLayout = useSplitLayout({
@@ -45,18 +56,75 @@ export function MainLayout() {
         notesState.setActiveNoteId,
     ]);
 
+    useEffect(() => {
+        setGraphSelectedNoteId(null);
+    }, [notesState.activeProjectId]);
+
     const chat = useChat({
         onCreateNoteFromChat: async (title, text, folderId) => {
             const created = await notesState.createNote(title, folderId || null, text, {
                 select: false,
             });
             if (created) {
+                setIsGraphOpen(false);
                 splitLayout.openNoteInActivePane(created.id, { newTab: true });
                 return true;
             }
             return false;
         },
     });
+
+    const handleDeleteNote = useCallback(
+        async (noteId: string) => {
+            await notesState.deleteNote(noteId);
+            void noteLinks.cleanupNoteLinks(noteId);
+            setGraphSelectedNoteId((prev) => (prev === noteId ? null : prev));
+            setLinkModalNoteId((prev) => (prev === noteId ? null : prev));
+        },
+        [notesState, noteLinks]
+    );
+
+    const handleOpenNoteFromSidebar = useCallback(
+        (noteId: string, options?: { newTab?: boolean }) => {
+            setIsGraphOpen(false);
+            splitLayout.openNoteInActivePane(noteId, options);
+        },
+        [splitLayout]
+    );
+
+    const handleOpenNoteInSplitFromSidebar = useCallback(
+        (noteId: string, direction: SplitDirection) => {
+            setIsGraphOpen(false);
+            splitLayout.openNoteInSplit(noteId, direction);
+        },
+        [splitLayout]
+    );
+
+    const handleToggleGraph = useCallback(() => {
+        setIsGraphOpen((prev) => {
+            if (!prev) {
+                setGraphSelectedNoteId(notesState.activeNoteId);
+            }
+            return !prev;
+        });
+    }, [notesState.activeNoteId]);
+
+    const handleShowNoteInGraph = useCallback((noteId: string) => {
+        setGraphSelectedNoteId(noteId);
+        setIsGraphOpen(true);
+    }, []);
+
+    const handleOpenNoteFromGraph = useCallback(
+        (noteId: string) => {
+            setIsGraphOpen(false);
+            splitLayout.openNoteInActivePane(noteId);
+        },
+        [splitLayout]
+    );
+
+    const handleOpenLinkModal = useCallback((noteId: string) => {
+        setLinkModalNoteId(noteId);
+    }, []);
 
     const handleTriggerSummarize = useCallback(
         (noteId?: string) => {
@@ -137,14 +205,20 @@ export function MainLayout() {
             onRedo: notesState.redo,
             onSave: () => void notesState.saveNow(),
         },
-        !!noteToDelete || isPluginsOpen
+        !!noteToDelete || isPluginsOpen || !!linkModalNoteId || isGraphOpen
     );
 
     useEffect(() => {
         if (!notesState.error) return;
         const timer = window.setTimeout(notesState.clearError, 5000);
         return () => window.clearTimeout(timer);
-    }, [notesState.error]);
+    }, [notesState.error, notesState.clearError]);
+
+    useEffect(() => {
+        if (!noteLinks.error) return;
+        const timer = window.setTimeout(noteLinks.clearError, 5000);
+        return () => window.clearTimeout(timer);
+    }, [noteLinks.error, noteLinks.clearError]);
 
     const handleChatVoiceStart = async (folderId: string | null = null) => {
         setIsChatOpen(true);
@@ -161,27 +235,139 @@ export function MainLayout() {
         }
     };
 
+    const getNoteLinkCount = useCallback(
+        (noteId: string) => {
+            const connections = getNoteConnections(
+                noteId,
+                notesState.projectNotes,
+                noteLinks.links,
+                (id) => notesState.getNoteContent(id)
+            );
+            const uniqueIds = new Set<string>([
+                ...connections.outgoing.map((e) => e.noteId),
+                ...connections.incoming.map((e) => e.noteId),
+            ]);
+            return uniqueIds.size;
+        },
+        [notesState.projectNotes, notesState.getNoteContent, noteLinks.links]
+    );
+
+    const activeProjectTitle = useMemo(
+        () =>
+            notesState.workspaceProjects.find((p) => p.id === notesState.activeProjectId)?.title ??
+            'Проект',
+        [notesState.workspaceProjects, notesState.activeProjectId]
+    );
+
+    const graphActiveNote = useMemo(() => {
+        const targetId = graphSelectedNoteId ?? notesState.activeNoteId;
+        if (!targetId) return null;
+        return notesState.projectNotes.find((n) => n.id === targetId) ?? null;
+    }, [graphSelectedNoteId, notesState.activeNoteId, notesState.projectNotes]);
+
+    const linkModalNote = useMemo(
+        () => (linkModalNoteId ? notesState.notes.find((n) => n.id === linkModalNoteId) ?? null : null),
+        [linkModalNoteId, notesState.notes]
+    );
+
+    const linkModalCandidates = useMemo(() => {
+        if (!linkModalNote) return notesState.projectNotes;
+        return notesState.notes.filter((n) => n.projectId === linkModalNote.projectId);
+    }, [linkModalNote, notesState.notes, notesState.projectNotes]);
+
+    const linkModalInitialTargetIds = useMemo(
+        () => noteLinks.getManualTargetIds(linkModalNoteId),
+        [noteLinks.getManualTargetIds, linkModalNoteId]
+    );
+
+    const linkModalWikiLinkedIds = useMemo(() => {
+        if (!linkModalNote) return [];
+        return extractWikiLinkTargets(
+            notesState.getNoteContent(linkModalNote.id),
+            linkModalCandidates
+        );
+    }, [linkModalNote, linkModalCandidates, notesState.getNoteContent]);
+
+    const activeError = notesState.error ?? noteLinks.error;
+    const handleClearActiveError = () => {
+        if (notesState.error) notesState.clearError();
+        if (noteLinks.error) noteLinks.clearError();
+    };
+
     return (
         <div className="flex h-screen bg-[#121212] text-gray-200 overflow-hidden font-sans relative">
             <SidebarContainer
                 ref={sidebarRef}
                 notesState={notesState}
-                onOpenNote={splitLayout.openNoteInActivePane}
-                onOpenNoteInSplit={splitLayout.openNoteInSplit}
+                isGraphOpen={isGraphOpen}
+                onOpenNote={handleOpenNoteFromSidebar}
+                onOpenNoteInSplit={handleOpenNoteInSplitFromSidebar}
+                onDeleteNote={handleDeleteNote}
                 onChatVoiceStart={(folderId) => void handleChatVoiceStart(folderId)}
                 onSummarize={handleTriggerSummarize}
                 onOcr={handleTriggerOcr}
                 onOpenPlugins={() => setIsPluginsOpen(true)}
+                onToggleGraph={handleToggleGraph}
+                onLinkNote={handleOpenLinkModal}
+                onShowNoteInGraph={handleShowNoteInGraph}
             />
 
-            <WorkspaceContainer
-                notesState={notesState}
-                splitLayout={splitLayout}
-                isChatOpen={isChatOpen}
-                onToggleChat={() => setIsChatOpen(!isChatOpen)}
-                voice={voice}
-                addMessage={chat.addMessage}
-            />
+            {isGraphOpen ? (
+                <GraphsWorkspaceView
+                    projectId={notesState.activeProjectId}
+                    projectTitle={activeProjectTitle}
+                    projectNotes={notesState.projectNotes}
+                    activeNote={graphActiveNote}
+                    manualLinks={noteLinks.links}
+                    manualLinkCount={noteLinks.manualLinkCount}
+                    isLinksLoading={noteLinks.isLoading}
+                    isLinksSaving={noteLinks.isSaving}
+                    getNoteContent={notesState.getNoteContent}
+                    onSelectNote={setGraphSelectedNoteId}
+                    onOpenNoteInEditor={handleOpenNoteFromGraph}
+                    onOpenLinkModal={handleOpenLinkModal}
+                    onRemoveManualLink={(sourceId, targetId) =>
+                        void noteLinks.deleteLink(sourceId, targetId)
+                    }
+                    onRefreshLinks={() => void noteLinks.refreshLinks()}
+                    onBackToEditor={() => setIsGraphOpen(false)}
+                />
+            ) : (
+                <>
+                    <WorkspaceContainer
+                        notesState={notesState}
+                        splitLayout={splitLayout}
+                        isChatOpen={isChatOpen}
+                        isLinksPanelOpen={isLinksPanelOpen}
+                        getNoteLinkCount={getNoteLinkCount}
+                        onToggleChat={() => setIsChatOpen(!isChatOpen)}
+                        onToggleLinksPanel={() => setIsLinksPanelOpen((v) => !v)}
+                        onOpenLinkModal={handleOpenLinkModal}
+                        onShowNoteInGraph={handleShowNoteInGraph}
+                        voice={voice}
+                        addMessage={chat.addMessage}
+                    />
+
+                    {isLinksPanelOpen && (
+                        <NoteLinksPanel
+                            activeNote={notesState.activeNote}
+                            projectNotes={notesState.projectNotes}
+                            manualLinks={noteLinks.links}
+                            getNoteContent={(id) => notesState.getNoteContent(id)}
+                            isLoading={noteLinks.isLoading}
+                            isSaving={noteLinks.isSaving}
+                            onOpenLinkModal={handleOpenLinkModal}
+                            onRemoveManualLink={(sourceId, targetId) =>
+                                void noteLinks.deleteLink(sourceId, targetId)
+                            }
+                            onSelectNote={(noteId) => splitLayout.openNoteInActivePane(noteId)}
+                            onRefresh={() => void noteLinks.refreshLinks()}
+                            onOpenInGraph={handleShowNoteInGraph}
+                            onClose={() => setIsLinksPanelOpen(false)}
+                        />
+                    )}
+                </>
+            )}
 
             <ChatContainer
                 ref={chatRef}
@@ -192,7 +378,24 @@ export function MainLayout() {
                 chat={chat}
                 voiceFolderId={voiceFolderId}
                 onResetVoiceFolderId={() => setVoiceFolderId(null)}
-                onOpenNote={(noteId) => splitLayout.openNoteInActivePane(noteId, { newTab: true })}
+                onOpenNote={(noteId) => {
+                    setIsGraphOpen(false);
+                    splitLayout.openNoteInActivePane(noteId, { newTab: true });
+                }}
+            />
+
+            <LinkNotesModal
+                isOpen={!!linkModalNote}
+                sourceNote={linkModalNote}
+                candidates={linkModalCandidates}
+                initialSelectedIds={linkModalInitialTargetIds}
+                wikiLinkedIds={linkModalWikiLinkedIds}
+                isSaving={noteLinks.isSaving}
+                onClose={() => setLinkModalNoteId(null)}
+                onSave={(targetIds) => {
+                    if (!linkModalNote) return false;
+                    return noteLinks.setLinksForNote(linkModalNote.id, targetIds);
+                }}
             />
 
             <PluginsModal
@@ -205,18 +408,18 @@ export function MainLayout() {
                 title="Удаление заметки"
                 message={`Вы уверены, что хотите удалить заметку "${noteToDelete?.title}"?`}
                 onConfirm={() => {
-                    if (noteToDelete) void notesState.deleteNote(noteToDelete.id);
+                    if (noteToDelete) void handleDeleteNote(noteToDelete.id);
                     setNoteToDelete(null);
                 }}
                 onCancel={() => setNoteToDelete(null)}
             />
 
-            {notesState.error && (
+            {activeError && (
                 <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 bg-[#1e1e1e] border border-red-500/40 text-red-300 px-4 py-3 rounded-md shadow-2xl text-sm animate-in">
                     <AlertCircle size={16} className="text-red-400 shrink-0" />
-                    <span>{notesState.error}</span>
+                    <span>{activeError}</span>
                     <button
-                        onClick={notesState.clearError}
+                        onClick={handleClearActiveError}
                         className="text-gray-500 hover:text-gray-300 transition-colors"
                         title="Закрыть"
                     >

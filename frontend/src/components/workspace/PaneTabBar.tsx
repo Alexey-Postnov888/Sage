@@ -1,5 +1,5 @@
 import type { DragEvent } from 'react';
-import { Bot, Columns2, Plus, Rows2, X } from 'lucide-react';
+import { Bot, Columns2, Link2, Plus, Rows2, X } from 'lucide-react';
 import type { Note } from '../../types';
 import { MAX_PANES, type PaneTab, type SplitDirection } from '../../utils/layoutTree';
 import { PaneTabItem } from './PaneTabItem';
@@ -14,6 +14,7 @@ interface PaneTabBarProps {
     isMaxPanes: boolean;
     isTopRightPane: boolean;
     isChatOpen: boolean;
+    isLinksPanelOpen: boolean;
     isTabDropTarget: boolean;
     notes: Note[];
     isNoteDirty: (noteId: string | null) => boolean;
@@ -23,6 +24,7 @@ interface PaneTabBarProps {
     onSplit: (direction: SplitDirection) => void;
     onClosePane: () => void;
     onToggleChat: () => void;
+    onToggleLinksPanel: () => void;
     onTabBarDragOver: (e: DragEvent) => void;
     onTabBarDrop: (e: DragEvent) => void;
 }
@@ -37,6 +39,7 @@ export function PaneTabBar({
                                isMaxPanes,
                                isTopRightPane,
                                isChatOpen,
+                               isLinksPanelOpen,
                                isTabDropTarget,
                                notes,
                                isNoteDirty,
@@ -46,6 +49,7 @@ export function PaneTabBar({
                                onSplit,
                                onClosePane,
                                onToggleChat,
+                               onToggleLinksPanel,
                                onTabBarDragOver,
                                onTabBarDrop,
                            }: PaneTabBarProps) {
@@ -140,6 +144,22 @@ export function PaneTabBar({
                 {isTopRightPane && (
                     <>
                         <div className="w-px h-4 bg-[#2a2a2a] mx-1" />
+                        <button
+                            type="button"
+                            onClick={onToggleLinksPanel}
+                            title={
+                                isLinksPanelOpen
+                                    ? 'Скрыть панель связей заметки'
+                                    : 'Открыть панель связей заметки'
+                            }
+                            className={`p-1.5 rounded transition-colors ${
+                                isLinksPanelOpen
+                                    ? 'bg-blue-500/20 text-blue-300'
+                                    : 'text-gray-500 hover:text-gray-200 hover:bg-[#2a2a2a]'
+                            }`}
+                        >
+                            <Link2 size={15} />
+                        </button>
                         <button
                             type="button"
                             onClick={onToggleChat}

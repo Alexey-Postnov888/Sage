@@ -68,6 +68,24 @@ export interface ProjectMemberDto {
     updatedAt: string;
 }
 
+export interface NoteLinkDto {
+    id: string;
+    projectId: string;
+    sourceNoteId: string;
+    targetNoteId: string;
+    userId: string;
+    label: string | null;
+    createdAt: string;
+}
+
+export interface DeleteNoteLinkResultDto {
+    deleted: boolean;
+}
+
+export interface CleanupNoteLinksResultDto {
+    deletedCount: number;
+}
+
 export interface CommandPayloadMap {
     // Workspaces
     'create.workspace': { title: string; userId: string };
@@ -120,6 +138,28 @@ export interface CommandPayloadMap {
     'create.project.member': { projectId: string; memberId: string; role: string };
     'update.project.member': { projectId: string; memberId: string; role: string };
     'delete.project.member': { projectId: string; memberId: string };
+
+    // Graphs
+    'graph.links.get': { projectId: string };
+    'graph.links.set': {
+        projectId: string;
+        sourceNoteId: string;
+        targetNoteIds: string[];
+        userId: string;
+    };
+    'graph.link.create': {
+        projectId: string;
+        sourceNoteId: string;
+        targetNoteId: string;
+        userId: string;
+        label?: string | null;
+    };
+    'graph.link.delete': {
+        projectId: string;
+        sourceNoteId: string;
+        targetNoteId: string;
+    };
+    'graph.note.cleanup': { noteId: string };
 }
 
 export type CommandCapabilityId = keyof CommandPayloadMap;
@@ -154,6 +194,13 @@ export interface CommandResultMap {
     'create.project.member': ProjectMemberDto | null;
     'update.project.member': ProjectMemberDto | null;
     'delete.project.member': null;
+
+    // Graphs
+    'graph.links.get': NoteLinkDto[] | null;
+    'graph.links.set': NoteLinkDto[] | null;
+    'graph.link.create': NoteLinkDto | null;
+    'graph.link.delete': DeleteNoteLinkResultDto | null;
+    'graph.note.cleanup': CleanupNoteLinksResultDto | null;
 }
 
 export interface CommandRequestBody<K extends CommandCapabilityId = CommandCapabilityId> {

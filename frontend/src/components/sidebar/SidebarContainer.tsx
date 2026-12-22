@@ -13,12 +13,17 @@ export interface SidebarContainerHandle {
 
 interface SidebarContainerProps {
     notesState: ReturnType<typeof useNotes>;
+    isGraphOpen: boolean;
     onOpenNote: (noteId: string, options?: { newTab?: boolean }) => void;
     onOpenNoteInSplit: (noteId: string, direction: SplitDirection) => void;
+    onDeleteNote: (noteId: string) => Promise<void> | void;
     onChatVoiceStart: (folderId?: string | null) => void;
     onSummarize: (noteId?: string) => void;
     onOcr: (noteId?: string) => void;
     onOpenPlugins: () => void;
+    onToggleGraph: () => void;
+    onLinkNote: (noteId: string) => void;
+    onShowNoteInGraph: (noteId: string) => void;
 }
 
 type PendingDeletion =
@@ -31,12 +36,17 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
     function SidebarContainer(
         {
             notesState,
+            isGraphOpen,
             onOpenNote,
             onOpenNoteInSplit,
+            onDeleteNote,
             onChatVoiceStart,
             onSummarize,
             onOcr,
             onOpenPlugins,
+            onToggleGraph,
+            onLinkNote,
+            onShowNoteInGraph,
         },
         ref
     ) {
@@ -66,7 +76,6 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             moveFolder,
             deleteFolder,
             createNote,
-            deleteNote,
             moveNote,
             renameNote,
         } = notesState;
@@ -174,6 +183,10 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                         {
                             label: 'Голосовая заметка',
                             onClick: () => onChatVoiceStart(null),
+                        },
+                        {
+                            label: isGraphOpen ? 'Вернуться в редактор' : 'Открыть граф заметок',
+                            onClick: onToggleGraph,
                         }
                     );
                 }
@@ -208,6 +221,15 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     { label: 'Открыть справа', onClick: () => onOpenNoteInSplit(note.id, 'row') },
                     { label: 'Открыть снизу', onClick: () => onOpenNoteInSplit(note.id, 'column') },
                     { label: '---', onClick: () => {} },
+                    {
+                        label: 'Связать с заметками…',
+                        onClick: () => onLinkNote(note.id),
+                    },
+                    {
+                        label: 'Показать в графе',
+                        onClick: () => onShowNoteInGraph(note.id),
+                    },
+                    { label: '---', onClick: () => {} },
                     { label: 'Переименовать', onClick: () => handleStartRenameNote(note.id) },
                     { label: '---', onClick: () => {} },
                     {
@@ -224,7 +246,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     {
                         label: 'Удалить',
                         shortcut: 'Del',
-                        onClick: () => void deleteNote(note.id),
+                        onClick: () => void onDeleteNote(note.id),
                         danger: true,
                     },
                 ];
@@ -310,6 +332,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     defaultFolderId={defaultFolderId}
                     activeNoteId={activeNoteId}
                     isLoading={isLoading}
+                    isGraphOpen={isGraphOpen}
                     creatingItem={creatingItem}
                     renamingNoteId={renamingNoteId}
                     renamingFolderId={renamingFolderId}
@@ -351,6 +374,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     onRenameFolder={(id, newTitle) => void renameFolder(id, newTitle)}
                     onContextMenu={handleContextMenu}
                     onOpenPlugins={onOpenPlugins}
+                    onToggleGraph={onToggleGraph}
                 />
 
                 {menuContext && (

@@ -16,11 +16,13 @@ interface SplitNodeViewProps {
     paneCount: number;
     isTopRight: boolean;
     isChatOpen: boolean;
+    isLinksPanelOpen: boolean;
     notesState: ReturnType<typeof useNotes>;
     recordingPaneId: string | null;
     isVoiceRecording: boolean;
     isVoiceRecognizing: boolean;
     voiceActiveTarget: string | null;
+    getNoteLinkCount: (noteId: string) => number;
     onFocusPane: (paneId: string) => void;
     onSelectTab: (paneId: string, tabId: string) => void;
     onCloseTab: (paneId: string, tabId: string) => void;
@@ -39,6 +41,9 @@ interface SplitNodeViewProps {
         maxRatio?: number
     ) => void;
     onToggleChat: () => void;
+    onToggleLinksPanel: () => void;
+    onOpenLinkModal: (noteId: string) => void;
+    onShowNoteInGraph: (noteId: string) => void;
     onOpenNoteInPane: (paneId: string, noteId: string, options?: { newTab?: boolean }) => void;
     onCreateNoteInPane: (paneId: string) => void;
     onRecordVoice: (paneId: string, noteId: string) => void;
@@ -72,10 +77,12 @@ export function SplitNodeView(props: SplitNodeViewProps) {
                 isMaxPanes={props.paneCount >= MAX_PANES}
                 isTopRightPane={props.isTopRight}
                 isChatOpen={props.isChatOpen}
+                isLinksPanelOpen={props.isLinksPanelOpen}
                 notesState={props.notesState}
                 isRecording={isThisPaneRecording}
                 isVoiceLoading={isThisPaneVoiceLoading}
                 isVoiceDisabled={isThisPaneVoiceDisabled}
+                getNoteLinkCount={props.getNoteLinkCount}
                 onFocusPane={() => props.onFocusPane(node.id)}
                 onSelectTab={(tabId) => props.onSelectTab(node.id, tabId)}
                 onCloseTab={(tabId) => props.onCloseTab(node.id, tabId)}
@@ -83,7 +90,12 @@ export function SplitNodeView(props: SplitNodeViewProps) {
                 onSplit={(dir, noteId, placement) => props.onSplit(node.id, dir, noteId, placement)}
                 onClosePane={() => props.onClosePane(node.id)}
                 onToggleChat={props.onToggleChat}
-                onOpenNoteInPane={(noteId, options) => props.onOpenNoteInPane(node.id, noteId, options)}
+                onToggleLinksPanel={props.onToggleLinksPanel}
+                onOpenLinkModal={props.onOpenLinkModal}
+                onShowNoteInGraph={props.onShowNoteInGraph}
+                onOpenNoteInPane={(noteId, options) =>
+                    props.onOpenNoteInPane(node.id, noteId, options)
+                }
                 onCreateNoteInPane={() => props.onCreateNoteInPane(node.id)}
                 onRecordVoice={props.onRecordVoice}
                 addMessage={props.addMessage}

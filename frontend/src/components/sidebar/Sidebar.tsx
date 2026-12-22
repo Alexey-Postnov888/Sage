@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { Plus, FolderPlus, Loader2, Puzzle } from 'lucide-react';
+import { Plus, FolderPlus, Loader2, Network, Puzzle } from 'lucide-react';
 import type { Folder, MenuContext, Note, Project, Workspace } from '../../types';
 import { useNoteDragAndDrop } from '../../hooks/useNoteDragAndDrop';
 import { getRootFolders } from '../../utils/folderTree';
@@ -21,6 +21,7 @@ interface SidebarProps {
     defaultFolderId: string | null;
     activeNoteId: string | null;
     isLoading: boolean;
+    isGraphOpen: boolean;
     creatingItem: SidebarCreatingItem;
     renamingNoteId: string | null;
     renamingFolderId: string | null;
@@ -48,6 +49,7 @@ interface SidebarProps {
     onRenameFolder: (id: string, newTitle: string) => void;
     onContextMenu: (e: MouseEvent, context: MenuContext) => void;
     onOpenPlugins: () => void;
+    onToggleGraph: () => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -98,6 +100,19 @@ export function Sidebar(props: SidebarProps) {
                     <span className="text-gray-500">✦</span> Sage
                 </h2>
                 <div className="flex items-center gap-1">
+                    <button
+                        type="button"
+                        disabled={!props.activeProjectId}
+                        onClick={props.onToggleGraph}
+                        className={`p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+                            props.isGraphOpen
+                                ? 'bg-blue-500/20 text-blue-400'
+                                : 'bg-transparent hover:bg-[#2a2a2a] text-gray-500 hover:text-gray-300'
+                        }`}
+                        title={props.isGraphOpen ? 'Вернуться в редактор' : 'Открыть граф заметок'}
+                    >
+                        <Network size={16} />
+                    </button>
                     <button
                         type="button"
                         onClick={props.onOpenPlugins}
@@ -168,7 +183,8 @@ export function Sidebar(props: SidebarProps) {
 
                         {isEmptyProject ? (
                             <p className="text-xs text-gray-500 text-center px-3 mt-6">
-                                В проекте пока нет папок и заметок. Создайте папку или заметку сверху.
+                                В проекте пока нет папок и заметок. Создайте папку или заметку
+                                сверху.
                             </p>
                         ) : (
                             <>

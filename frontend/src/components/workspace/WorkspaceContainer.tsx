@@ -9,7 +9,12 @@ interface WorkspaceContainerProps {
     notesState: ReturnType<typeof useNotes>;
     splitLayout: ReturnType<typeof useSplitLayout>;
     isChatOpen: boolean;
+    isLinksPanelOpen: boolean;
+    getNoteLinkCount: (noteId: string) => number;
     onToggleChat: () => void;
+    onToggleLinksPanel: () => void;
+    onOpenLinkModal: (noteId: string) => void;
+    onShowNoteInGraph: (noteId: string) => void;
     voice: ReturnType<typeof useVoiceRecorder>;
     addMessage: (role: 'user' | 'assistant', text: string) => void;
 }
@@ -18,7 +23,12 @@ export function WorkspaceContainer({
                                        notesState,
                                        splitLayout,
                                        isChatOpen,
+                                       isLinksPanelOpen,
+                                       getNoteLinkCount,
                                        onToggleChat,
+                                       onToggleLinksPanel,
+                                       onOpenLinkModal,
+                                       onShowNoteInGraph,
                                        voice,
                                        addMessage,
                                    }: WorkspaceContainerProps) {
@@ -100,11 +110,13 @@ export function WorkspaceContainer({
                 paneCount={splitLayout.paneCount}
                 isTopRight
                 isChatOpen={isChatOpen}
+                isLinksPanelOpen={isLinksPanelOpen}
                 notesState={notesState}
                 recordingPaneId={recordingPaneId}
                 isVoiceRecording={voice.isRecording}
                 isVoiceRecognizing={voice.isRecognizing}
                 voiceActiveTarget={voice.activeTarget}
+                getNoteLinkCount={getNoteLinkCount}
                 onFocusPane={splitLayout.focusPane}
                 onSelectTab={splitLayout.selectTab}
                 onCloseTab={splitLayout.closeTab}
@@ -113,6 +125,9 @@ export function WorkspaceContainer({
                 onClosePane={splitLayout.closePane}
                 onResizeSplit={splitLayout.resizeSplit}
                 onToggleChat={onToggleChat}
+                onToggleLinksPanel={onToggleLinksPanel}
+                onOpenLinkModal={onOpenLinkModal}
+                onShowNoteInGraph={onShowNoteInGraph}
                 onOpenNoteInPane={splitLayout.openNoteInPane}
                 onCreateNoteInPane={(paneId) => void handleCreateNoteInPane(paneId)}
                 onRecordVoice={(paneId, noteId) => void handleRecordVoice(paneId, noteId)}
