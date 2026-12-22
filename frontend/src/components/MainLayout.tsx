@@ -24,6 +24,7 @@ export function MainLayout() {
     const [isGraphOpen, setIsGraphOpen] = useState(false);
     const [isLinksPanelOpen, setIsLinksPanelOpen] = useState(false);
     const [graphSelectedNoteId, setGraphSelectedNoteId] = useState<string | null>(null);
+    const [graphHighlightedFolderId, setGraphHighlightedFolderId] = useState<string | null>(null);
     const [linkModalNoteId, setLinkModalNoteId] = useState<string | null>(null);
     const [voiceFolderId, setVoiceFolderId] = useState<string | null>(null);
     const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
@@ -32,7 +33,16 @@ export function MainLayout() {
     const chatRef = useRef<ChatContainerHandle>(null);
 
     const notesState = useNotes();
-    const noteLinks = useNoteLinks(notesState.activeProjectId);
+
+    const workspaceProjectIds = useMemo(
+        () => notesState.workspaceProjects.map((p) => p.id),
+        [notesState.workspaceProjects]
+    );
+
+    const noteLinks = useNoteLinks(
+        notesState.activeProjectId,
+        isGraphOpen ? workspaceProjectIds : undefined
+    );
     const voice = useVoiceRecorder();
 
     const splitLayout = useSplitLayout({
@@ -58,6 +68,7 @@ export function MainLayout() {
 
     useEffect(() => {
         setGraphSelectedNoteId(null);
+        setGraphHighlightedFolderId(null);
     }, [notesState.activeProjectId]);
 
     const chat = useChat({
@@ -110,7 +121,13 @@ export function MainLayout() {
     }, [notesState.activeNoteId]);
 
     const handleShowNoteInGraph = useCallback((noteId: string) => {
+        setGraphHighlightedFolderId(null);
         setGraphSelectedNoteId(noteId);
+        setIsGraphOpen(true);
+    }, []);
+
+    const handleShowFolderInGraph = useCallback((folderId: string) => {
+        setGraphHighlightedFolderId(folderId);
         setIsGraphOpen(true);
     }, []);
 
@@ -252,6 +269,13 @@ export function MainLayout() {
         [notesState.projectNotes, notesState.getNoteContent, noteLinks.links]
     );
 
+    const activeWorkspaceTitle = useMemo(
+        () =>
+            notesState.workspaces.find((w) => w.id === notesState.activeWorkspaceId)?.title ??
+            'Воркспейс',
+        [notesState.workspaces, notesState.activeWorkspaceId]
+    );
+
     const activeProjectTitle = useMemo(
         () =>
             notesState.workspaceProjects.find((p) => p.id === notesState.activeProjectId)?.title ??
@@ -259,11 +283,30 @@ export function MainLayout() {
         [notesState.workspaceProjects, notesState.activeProjectId]
     );
 
+    const workspaceProjectIdSet = useMemo(
+        () => new Set(workspaceProjectIds),
+        [workspaceProjectIds]
+    );
+
+    const workspaceNotes = useMemo(
+        () => notesState.notes.filter((n) => workspaceProjectIdSet.has(n.projectId)),
+        [notesState.notes, workspaceProjectIdSet]
+    );
+
+    const workspaceFolders = useMemo(
+        () => notesState.folders.filter((f) => workspaceProjectIdSet.has(f.projectId)),
+        [notesState.folders, workspaceProjectIdSet]
+    );
+
     const graphActiveNote = useMemo(() => {
         const targetId = graphSelectedNoteId ?? notesState.activeNoteId;
         if (!targetId) return null;
-        return notesState.projectNotes.find((n) => n.id === targetId) ?? null;
-    }, [graphSelectedNoteId, notesState.activeNoteId, notesState.projectNotes]);
+        return (
+            workspaceNotes.find((n) => n.id === targetId) ??
+            notesState.projectNotes.find((n) => n.id === targetId) ??
+            null
+        );
+    }, [graphSelectedNoteId, notesState.activeNoteId, workspaceNotes, notesState.projectNotes]);
 
     const linkModalNote = useMemo(
         () => (linkModalNoteId ? notesState.notes.find((n) => n.id === linkModalNoteId) ?? null : null),
@@ -300,6 +343,7 @@ export function MainLayout() {
                 ref={sidebarRef}
                 notesState={notesState}
                 isGraphOpen={isGraphOpen}
+                highlightedFolderId={graphHighlightedFolderId}
                 onOpenNote={handleOpenNoteFromSidebar}
                 onOpenNoteInSplit={handleOpenNoteInSplitFromSidebar}
                 onDeleteNote={handleDeleteNote}
@@ -309,26 +353,42 @@ export function MainLayout() {
                 onOpenPlugins={() => setIsPluginsOpen(true)}
                 onToggleGraph={handleToggleGraph}
                 onLinkNote={handleOpenLinkModal}
+                onUnlinkAllForNote={(noteId) => void noteLinks.unlinkAllForNote(noteId)}
                 onShowNoteInGraph={handleShowNoteInGraph}
+                onShowFolderInGraph={handleShowFolderInGraph}
+                onHighlightFolder={setGraphHighlightedFolderId}
             />
 
             {isGraphOpen ? (
                 <GraphsWorkspaceView
+                    workspaceTitle={activeWorkspaceTitle}
                     projectId={notesState.activeProjectId}
                     projectTitle={activeProjectTitle}
                     projectNotes={notesState.projectNotes}
+                    projectFolders={notesState.projectFolders}
+                    workspaceNotes={workspaceNotes}
+                    workspaceFolders={workspaceFolders}
                     activeNote={graphActiveNote}
                     manualLinks={noteLinks.links}
                     manualLinkCount={noteLinks.manualLinkCount}
                     isLinksLoading={noteLinks.isLoading}
                     isLinksSaving={noteLinks.isSaving}
+                    highlightedFolderId={graphHighlightedFolderId}
+                    onHighlightFolderChange={setGraphHighlightedFolderId}
                     getNoteContent={notesState.getNoteContent}
                     onSelectNote={setGraphSelectedNoteId}
                     onOpenNoteInEditor={handleOpenNoteFromGraph}
                     onOpenLinkModal={handleOpenLinkModal}
-                    onRemoveManualLink={(sourceId, targetId) =>
-                        void noteLinks.deleteLink(sourceId, targetId)
+                    onCreateManualLink={(sourceId, targetId, overrideProjectId) =>
+                        noteLinks.createLink(sourceId, targetId, null, overrideProjectId)
                     }
+                    onUpdateManualLinkLabel={(sourceId, targetId, label, overrideProjectId) =>
+                        noteLinks.updateLinkLabel(sourceId, targetId, label, overrideProjectId)
+                    }
+                    onRemoveManualLink={(sourceId, targetId, overrideProjectId) =>
+                        noteLinks.deleteLink(sourceId, targetId, overrideProjectId)
+                    }
+                    onUnlinkAllForNote={(noteId) => noteLinks.unlinkAllForNote(noteId)}
                     onRefreshLinks={() => void noteLinks.refreshLinks()}
                     onBackToEditor={() => setIsGraphOpen(false)}
                 />
@@ -360,6 +420,7 @@ export function MainLayout() {
                             onRemoveManualLink={(sourceId, targetId) =>
                                 void noteLinks.deleteLink(sourceId, targetId)
                             }
+                            onUnlinkAll={(noteId) => void noteLinks.unlinkAllForNote(noteId)}
                             onSelectNote={(noteId) => splitLayout.openNoteInActivePane(noteId)}
                             onRefresh={() => void noteLinks.refreshLinks()}
                             onOpenInGraph={handleShowNoteInGraph}
@@ -394,7 +455,11 @@ export function MainLayout() {
                 onClose={() => setLinkModalNoteId(null)}
                 onSave={(targetIds) => {
                     if (!linkModalNote) return false;
-                    return noteLinks.setLinksForNote(linkModalNote.id, targetIds);
+                    return noteLinks.setLinksForNote(
+                        linkModalNote.id,
+                        targetIds,
+                        linkModalNote.projectId
+                    );
                 }}
             />
 

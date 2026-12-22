@@ -2,8 +2,15 @@ import type { GraphEdge, GraphNode, GraphSettings } from '../../types/graph';
 
 export const MIN_SIMULATION_ALPHA = 0.004;
 
-export function getNodeRadius(degree: number): number {
-    return Math.min(18, 5.5 + Math.sqrt(Math.max(degree, 0)) * 3.1);
+export function getNodeRadius(
+    node: Pick<GraphNode, 'kind' | 'degree' | 'childCount' | 'isCollapsed'>
+): number {
+    if (node.kind === 'folder') {
+        const weight = Math.max(node.childCount, node.degree, 1);
+        const base = node.isCollapsed ? 15 : 13;
+        return Math.min(24, base + Math.sqrt(weight) * 2.1);
+    }
+    return Math.min(18, 5.5 + Math.sqrt(Math.max(node.degree, 0)) * 3.1);
 }
 
 export function stepGraphSimulation(
@@ -31,14 +38,14 @@ export function stepGraphSimulation(
     let pairCounter = 0;
     for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i];
-        const radiusA = getNodeRadius(a.degree);
+        const radiusA = getNodeRadius(a);
 
         for (let j = i + 1; j < nodes.length; j++) {
             pairCounter++;
             if (stride > 1 && pairCounter % stride !== 0) continue;
 
             const b = nodes[j];
-            const radiusB = getNodeRadius(b.degree);
+            const radiusB = getNodeRadius(b);
 
             let dx = b.x - a.x;
             let dy = b.y - a.y;
@@ -51,11 +58,19 @@ export function stepGraphSimulation(
             const distSq = dx * dx + dy * dy + 25;
             const dist = Math.sqrt(distSq);
 
-            let force = (settings.repulsion * stride) / distSq;
+            // Папки отталкиваются друг от друга чуть сильнее, чтобы кластеры не слипались
+            const pairRepulsionMultiplier =
+                a.kind === 'folder' && b.kind === 'folder'
+                    ? 1.55
+                    : a.folderId && a.folderId === b.folderId
+                        ? 0.72
+                        : 1;
 
-            const minSpacing = radiusA + radiusB + 14;
+            let force = (settings.repulsion * pairRepulsionMultiplier * stride) / distSq;
+
+            const minSpacing = radiusA + radiusB + 16;
             if (dist < minSpacing) {
-                force += (minSpacing - dist) * 0.18;
+                force += (minSpacing - dist) * 0.2;
             }
 
             const ux = dx / dist;
@@ -68,8 +83,7 @@ export function stepGraphSimulation(
         }
     }
 
-    // 2. Притяжение по рёбрам (закон Гука)
-    const springStrength = 0.04;
+    // 2. Притяжение по рёбрам (структурные рёбра папок короче и упруже)
     for (const edge of edges) {
         const i = indexById.get(edge.source);
         const j = indexById.get(edge.target);
@@ -80,9 +94,14 @@ export function stepGraphSimulation(
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
-        const targetDist = settings.linkDistance + (a.degree + b.degree) * 1.8;
-        const diff = dist - targetDist;
 
+        const isHierarchy = edge.kind === 'hierarchy';
+        const springStrength = isHierarchy ? 0.075 : 0.036;
+        const targetDist = isHierarchy
+            ? Math.max(54, settings.linkDistance * 0.56)
+            : settings.linkDistance + (a.degree + b.degree) * 1.6;
+
+        const diff = dist - targetDist;
         const fx = (dx / dist) * diff * springStrength;
         const fy = (dy / dist) * diff * springStrength;
 
@@ -100,8 +119,13 @@ export function stepGraphSimulation(
         const node = nodes[i];
         if (node.id === draggedNodeId || node.isPinned) continue;
 
-        // Одиночные заметки тянутся к центру чуть слабее, образуя аккуратное внешнее кольцо
-        const gravity = node.degree === 0 ? settings.centerForce * 0.55 : settings.centerForce;
+        const gravity =
+            node.kind === 'folder'
+                ? settings.centerForce * 1.15
+                : node.degree === 0
+                    ? settings.centerForce * 0.55
+                    : settings.centerForce;
+
         forcesX[i] -= node.x * gravity;
         forcesY[i] -= node.y * gravity;
 
@@ -141,7 +165,7 @@ export function computeGraphBounds(nodes: GraphNode[]): GraphBounds | null {
     let maxY = -Infinity;
 
     for (const node of nodes) {
-        const r = getNodeRadius(node.degree) + 18;
+        const r = getNodeRadius(node) + 22;
         if (node.x - r < minX) minX = node.x - r;
         if (node.x + r > maxX) maxX = node.x + r;
         if (node.y - r < minY) minY = node.y - r;

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Folder as FolderIcon } from 'lucide-react';
 import type { Folder, MenuContext, Note } from '../../types';
 import type { FolderDropHandlers } from '../../hooks/useNoteDragAndDrop';
 import { getChildFolders } from '../../utils/folderTree';
+import { getFolderColor } from '../../utils/graphLinks';
 import { NewItemInput } from './NewItemInput';
 import { NoteItem } from './NoteItem';
 
@@ -16,6 +17,8 @@ interface FolderTreeItemProps {
     allProjectFolders: Folder[];
     allProjectNotes: Note[];
     activeNoteId: string | null;
+    isGraphOpen?: boolean;
+    highlightedFolderId?: string | null;
     creatingItem: SidebarCreatingItem;
     renamingFolderId: string | null;
     renamingNoteId: string | null;
@@ -27,6 +30,7 @@ interface FolderTreeItemProps {
     onSaveNewFolder: (title: string, parentId: string | null) => void;
     onCancelCreate: () => void;
     onSelectNote: (note: Note, newTab?: boolean) => void;
+    onHighlightFolder?: (folderId: string | null) => void;
     onStartRenameFolder: (id: string) => void;
     onCancelRenameFolder: () => void;
     onRenameFolder: (id: string, newTitle: string) => void;
@@ -45,6 +49,8 @@ export function FolderTreeItem({
                                    allProjectFolders,
                                    allProjectNotes,
                                    activeNoteId,
+                                   isGraphOpen = false,
+                                   highlightedFolderId = null,
                                    creatingItem,
                                    renamingFolderId,
                                    renamingNoteId,
@@ -56,6 +62,7 @@ export function FolderTreeItem({
                                    onSaveNewFolder,
                                    onCancelCreate,
                                    onSelectNote,
+                                   onHighlightFolder,
                                    onStartRenameFolder,
                                    onCancelRenameFolder,
                                    onRenameFolder,
@@ -75,6 +82,9 @@ export function FolderTreeItem({
     const isRenaming = renamingFolderId === folder.id;
     const isDropTarget = dropTargetFolderId === folder.id;
     const isDragging = draggedFolderId === folder.id;
+    const isHighlighted = isGraphOpen && highlightedFolderId === folder.id;
+    const folderColor = getFolderColor(folder.id);
+
     const isCreatingNoteHere =
         creatingItem?.type === 'note' && creatingItem.parentFolderId === folder.id;
     const isCreatingSubfolderHere =
@@ -128,6 +138,15 @@ export function FolderTreeItem({
         dropHandlers.onDrop(e);
     };
 
+    const handleFolderRowClick = () => {
+        if (isRenaming) return;
+        if (isGraphOpen && onHighlightFolder) {
+            onHighlightFolder(isHighlighted ? null : folder.id);
+        } else {
+            setIsExpanded((prev) => !prev);
+        }
+    };
+
     return (
         <div
             onDragOver={dropHandlers.onDragOver}
@@ -141,17 +160,42 @@ export function FolderTreeItem({
                 draggable={!isRenaming}
                 onDragStart={(e) => onFolderDragStart(e, folder.id)}
                 onDragEnd={onFolderDragEnd}
-                className="flex items-center gap-1.5 p-1.5 text-gray-500 hover:text-gray-300 cursor-pointer select-none rounded transition-colors"
-                onClick={() => !isRenaming && setIsExpanded((prev) => !prev)}
+                className={`flex items-center gap-1.5 p-1.5 cursor-pointer select-none rounded transition-colors ${
+                    isHighlighted
+                        ? 'bg-blue-500/15 text-gray-100 ring-1 ring-blue-500/40'
+                        : 'text-gray-500 hover:text-gray-300 hover:bg-[#1e1e1e]'
+                }`}
+                onClick={handleFolderRowClick}
                 onContextMenu={(e) =>
                     onContextMenu(e, { type: 'folder', id: folder.id, x: e.clientX, y: e.clientY })
                 }
                 onDoubleClick={() => onStartRenameFolder(folder.id)}
+                title={
+                    isGraphOpen
+                        ? isHighlighted
+                            ? 'Клик — снять подсветку папки на графе'
+                            : 'Клик — подсветить заметки папки на графе'
+                        : undefined
+                }
             >
-                {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        setIsExpanded((prev) => !prev);
+                    }}
+                    className="p-0.5 -m-0.5 rounded hover:bg-[#2a2a2a] text-gray-500 hover:text-gray-200 transition-colors shrink-0"
+                    title={isExpanded ? 'Свернуть папку' : 'Развернуть папку'}
+                >
+                    {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+
                 <FolderIcon
                     size={14}
-                    className={`shrink-0 ${isDropTarget ? 'text-blue-400' : 'text-gray-600'}`}
+                    className={`shrink-0 ${
+                        isDropTarget ? 'text-blue-400' : isGraphOpen ? '' : 'text-gray-600'
+                    }`}
+                    style={isGraphOpen && !isDropTarget ? { color: folderColor } : undefined}
                 />
 
                 {isRenaming ? (
@@ -178,12 +222,19 @@ export function FolderTreeItem({
                     />
                 ) : (
                     <span
-                        className={`text-xs font-medium tracking-wider truncate ${
+                        className={`text-xs font-medium tracking-wider truncate flex-1 ${
                             isDropTarget ? 'text-blue-300' : ''
                         }`}
                     >
                         {folder.title}
                     </span>
+                )}
+
+                {isGraphOpen && !isRenaming && (
+                    <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: folderColor }}
+                    />
                 )}
             </div>
 
@@ -204,6 +255,8 @@ export function FolderTreeItem({
                             allProjectFolders={allProjectFolders}
                             allProjectNotes={allProjectNotes}
                             activeNoteId={activeNoteId}
+                            isGraphOpen={isGraphOpen}
+                            highlightedFolderId={highlightedFolderId}
                             creatingItem={creatingItem}
                             renamingFolderId={renamingFolderId}
                             renamingNoteId={renamingNoteId}
@@ -215,6 +268,7 @@ export function FolderTreeItem({
                             onSaveNewFolder={onSaveNewFolder}
                             onCancelCreate={onCancelCreate}
                             onSelectNote={onSelectNote}
+                            onHighlightFolder={onHighlightFolder}
                             onStartRenameFolder={onStartRenameFolder}
                             onCancelRenameFolder={onCancelRenameFolder}
                             onRenameFolder={onRenameFolder}

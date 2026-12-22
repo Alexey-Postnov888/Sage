@@ -22,6 +22,7 @@ interface SidebarProps {
     activeNoteId: string | null;
     isLoading: boolean;
     isGraphOpen: boolean;
+    highlightedFolderId?: string | null;
     creatingItem: SidebarCreatingItem;
     renamingNoteId: string | null;
     renamingFolderId: string | null;
@@ -39,6 +40,7 @@ interface SidebarProps {
     onSaveNewNote: (title: string, folderId: string | null) => void;
     onCancelCreate: () => void;
     onSelectNote: (note: Note, newTab?: boolean) => void;
+    onHighlightFolder?: (folderId: string | null) => void;
     onMoveNote: (noteId: string, targetFolderId: string) => void;
     onMoveFolder: (folderId: string, targetParentId: string | null) => void;
     onStartRenameNote: (id: string) => void;
@@ -195,6 +197,8 @@ export function Sidebar(props: SidebarProps) {
                                         allProjectFolders={props.projectFolders}
                                         allProjectNotes={props.projectNotes}
                                         activeNoteId={props.activeNoteId}
+                                        isGraphOpen={props.isGraphOpen}
+                                        highlightedFolderId={props.highlightedFolderId}
                                         creatingItem={props.creatingItem}
                                         renamingFolderId={props.renamingFolderId}
                                         renamingNoteId={props.renamingNoteId}
@@ -206,6 +210,7 @@ export function Sidebar(props: SidebarProps) {
                                         onSaveNewFolder={props.onSaveNewFolder}
                                         onCancelCreate={props.onCancelCreate}
                                         onSelectNote={props.onSelectNote}
+                                        onHighlightFolder={props.onHighlightFolder}
                                         onStartRenameFolder={props.onStartRenameFolder}
                                         onCancelRenameFolder={props.onCancelRenameFolder}
                                         onRenameFolder={props.onRenameFolder}

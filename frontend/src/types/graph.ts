@@ -1,6 +1,10 @@
 export type LinkOrigin = 'manual' | 'wikilink' | 'both';
 
-export type GraphScope = 'global' | 'local';
+export type GraphScope = 'workspace' | 'global' | 'local';
+
+export type GraphNodeKind = 'note' | 'folder';
+
+export type GraphEdgeKind = 'note-link' | 'hierarchy';
 
 export interface GraphNodePosition {
     x: number;
@@ -9,8 +13,13 @@ export interface GraphNodePosition {
     vy: number;
 }
 
+export type GraphPositionsMap = Map<string, GraphNodePosition>;
+
 export interface GraphNode {
     id: string;
+    kind: GraphNodeKind;
+    entityId: string;
+    projectId: string;
     title: string;
     folderId: string | null;
     folderName: string;
@@ -18,20 +27,26 @@ export interface GraphNode {
     degree: number;
     incomingCount: number;
     outgoingCount: number;
+    childCount: number;
+    isCollapsed?: boolean;
+    isPinned?: boolean;
     x: number;
     y: number;
     vx: number;
     vy: number;
-    isPinned?: boolean;
 }
 
 export interface GraphEdge {
     id: string;
+    kind: GraphEdgeKind;
     source: string;
     target: string;
     origin: LinkOrigin;
     isBidirectional: boolean;
     label?: string | null;
+    projectId?: string;
+    manualSourceNoteId?: string;
+    manualTargetNoteId?: string;
 }
 
 export interface GraphData {
@@ -45,8 +60,11 @@ export interface GraphSettings {
     showOrphans: boolean;
     showWikiLinks: boolean;
     showManualLinks: boolean;
+    showFolderNodes: boolean;
+    showFolderClusters: boolean;
     showArrows: boolean;
     showLabels: boolean;
+    showEdgeLabels: boolean;
     colorByFolder: boolean;
     repulsion: number;
     linkDistance: number;
@@ -59,8 +77,11 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
     showOrphans: true,
     showWikiLinks: true,
     showManualLinks: true,
+    showFolderNodes: true,
+    showFolderClusters: true,
     showArrows: true,
     showLabels: true,
+    showEdgeLabels: true,
     colorByFolder: true,
     repulsion: 2800,
     linkDistance: 125,
@@ -76,4 +97,10 @@ export interface NoteLinkEntry {
 export interface NoteConnections {
     outgoing: NoteLinkEntry[];
     incoming: NoteLinkEntry[];
+}
+
+export interface GraphPathResult {
+    nodeIds: string[];
+    edgeIds: string[];
+    distance: number;
 }

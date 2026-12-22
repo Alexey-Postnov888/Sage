@@ -14,6 +14,7 @@ export interface SidebarContainerHandle {
 interface SidebarContainerProps {
     notesState: ReturnType<typeof useNotes>;
     isGraphOpen: boolean;
+    highlightedFolderId?: string | null;
     onOpenNote: (noteId: string, options?: { newTab?: boolean }) => void;
     onOpenNoteInSplit: (noteId: string, direction: SplitDirection) => void;
     onDeleteNote: (noteId: string) => Promise<void> | void;
@@ -23,7 +24,10 @@ interface SidebarContainerProps {
     onOpenPlugins: () => void;
     onToggleGraph: () => void;
     onLinkNote: (noteId: string) => void;
+    onUnlinkAllForNote?: (noteId: string) => void;
     onShowNoteInGraph: (noteId: string) => void;
+    onShowFolderInGraph?: (folderId: string) => void;
+    onHighlightFolder?: (folderId: string | null) => void;
 }
 
 type PendingDeletion =
@@ -37,6 +41,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
         {
             notesState,
             isGraphOpen,
+            highlightedFolderId = null,
             onOpenNote,
             onOpenNoteInSplit,
             onDeleteNote,
@@ -46,7 +51,10 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             onOpenPlugins,
             onToggleGraph,
             onLinkNote,
+            onUnlinkAllForNote,
             onShowNoteInGraph,
+            onShowFolderInGraph,
+            onHighlightFolder,
         },
         ref
     ) {
@@ -211,7 +219,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
             if (menuContext.type === 'note') {
                 const note = notes.find((n) => n.id === menuContext.id);
                 if (!note) return [];
-                return [
+                const items: MenuItem[] = [
                     { label: 'Открыть', onClick: () => onOpenNote(note.id) },
                     {
                         label: 'Открыть в новой вкладке',
@@ -229,6 +237,16 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                         label: 'Показать в графе',
                         onClick: () => onShowNoteInGraph(note.id),
                     },
+                ];
+
+                if (onUnlinkAllForNote) {
+                    items.push({
+                        label: 'Отвязать все связи',
+                        onClick: () => onUnlinkAllForNote(note.id),
+                    });
+                }
+
+                items.push(
                     { label: '---', onClick: () => {} },
                     { label: 'Переименовать', onClick: () => handleStartRenameNote(note.id) },
                     { label: '---', onClick: () => {} },
@@ -248,14 +266,16 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                         shortcut: 'Del',
                         onClick: () => void onDeleteNote(note.id),
                         danger: true,
-                    },
-                ];
+                    }
+                );
+
+                return items;
             }
 
             if (menuContext.type === 'folder') {
                 const folder = folders.find((f) => f.id === menuContext.id);
                 if (!folder) return [];
-                return [
+                const items: MenuItem[] = [
                     {
                         label: 'Создать заметку',
                         shortcut: 'Alt+N',
@@ -269,6 +289,20 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                         label: 'Голосовая заметка',
                         onClick: () => onChatVoiceStart(folder.id),
                     },
+                ];
+
+                if (onShowFolderInGraph) {
+                    items.push(
+                        { label: '---', onClick: () => {} },
+                        {
+                            label: 'Показать папку на графе',
+                            onClick: () => onShowFolderInGraph(folder.id),
+                        }
+                    );
+                }
+
+                items.push(
+                    { label: '---', onClick: () => {} },
                     {
                         label: 'Переименовать',
                         onClick: () => handleStartRenameFolder(folder.id),
@@ -283,8 +317,10 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                                 title: folder.title,
                             }),
                         danger: true,
-                    },
-                ];
+                    }
+                );
+
+                return items;
             }
 
             return [];
@@ -333,6 +369,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     activeNoteId={activeNoteId}
                     isLoading={isLoading}
                     isGraphOpen={isGraphOpen}
+                    highlightedFolderId={highlightedFolderId}
                     creatingItem={creatingItem}
                     renamingNoteId={renamingNoteId}
                     renamingFolderId={renamingFolderId}
@@ -362,6 +399,7 @@ export const SidebarContainer = forwardRef<SidebarContainerHandle, SidebarContai
                     onSaveNewNote={(title, folderId) => void handleSaveNewNote(title, folderId)}
                     onCancelCreate={() => setCreatingItem(null)}
                     onSelectNote={(note, newTab) => onOpenNote(note.id, { newTab })}
+                    onHighlightFolder={onHighlightFolder}
                     onMoveNote={(noteId, targetFolderId) => void moveNote(noteId, targetFolderId)}
                     onMoveFolder={(folderId, targetParentId) =>
                         void moveFolder(folderId, targetParentId)

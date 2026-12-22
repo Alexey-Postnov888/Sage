@@ -8,7 +8,7 @@ function dedupeLinks(items: NoteLinkDto[]): NoteLinkDto[] {
         if (!item.sourceNoteId || !item.targetNoteId || item.sourceNoteId === item.targetNoteId) {
             continue;
         }
-        const key = `${item.sourceNoteId}::${item.targetNoteId}`;
+        const key = `${item.projectId}::${item.sourceNoteId}::${item.targetNoteId}`;
         byPair.set(key, item);
     }
     return Array.from(byPair.values());
@@ -25,7 +25,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
     return fallback;
 }
 
-export function useNoteLinks(projectId: string | null) {
+export function useNoteLinks(projectId: string | null, extraProjectIds?: string[]) {
     const [links, setLinks] = useState<NoteLinkDto[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -35,6 +35,19 @@ export function useNoteLinks(projectId: string | null) {
     linksRef.current = links;
 
     const loadRequestIdRef = useRef(0);
+
+    const projectIdsToLoad = useMemo(() => {
+        const set = new Set<string>();
+        if (projectId) set.add(projectId);
+        if (extraProjectIds) {
+            for (const id of extraProjectIds) {
+                if (id) set.add(id);
+            }
+        }
+        return Array.from(set);
+    }, [projectId, extraProjectIds]);
+
+    const projectIdsKey = projectIdsToLoad.join(',');
 
     const applyLinks = useCallback((next: NoteLinkDto[]) => {
         const cleaned = dedupeLinks(next);
@@ -48,7 +61,8 @@ export function useNoteLinks(projectId: string | null) {
 
     const refreshLinks = useCallback(
         async (signal?: AbortSignal) => {
-            if (!projectId) {
+            const ids = projectIdsKey ? projectIdsKey.split(',') : [];
+            if (ids.length === 0) {
                 applyLinks([]);
                 setIsLoading(false);
                 return;
@@ -59,9 +73,26 @@ export function useNoteLinks(projectId: string | null) {
             setError(null);
 
             try {
-                const result = await graphCommands.getByProject(projectId, { signal });
+                const results = await Promise.allSettled(
+                    ids.map((id) => graphCommands.getByProject(id, { signal }))
+                );
                 if (requestId !== loadRequestIdRef.current) return;
-                applyLinks(Array.isArray(result) ? result : []);
+
+                const merged: NoteLinkDto[] = [];
+                let firstError: unknown = null;
+
+                for (const res of results) {
+                    if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+                        merged.push(...res.value);
+                    } else if (res.status === 'rejected' && !isAbortError(res.reason)) {
+                        firstError ??= res.reason;
+                    }
+                }
+
+                applyLinks(merged);
+                if (firstError && merged.length === 0) {
+                    setError(getErrorMessage(firstError, 'Не удалось загрузить связи заметок.'));
+                }
             } catch (err: unknown) {
                 if (isAbortError(err) || requestId !== loadRequestIdRef.current) return;
                 setError(getErrorMessage(err, 'Не удалось загрузить связи заметок.'));
@@ -71,7 +102,7 @@ export function useNoteLinks(projectId: string | null) {
                 }
             }
         },
-        [projectId, applyLinks]
+        [projectIdsKey, applyLinks]
     );
 
     useEffect(() => {
@@ -81,18 +112,27 @@ export function useNoteLinks(projectId: string | null) {
     }, [refreshLinks]);
 
     const setLinksForNote = useCallback(
-        async (sourceNoteId: string, targetNoteIds: string[]): Promise<boolean> => {
-            if (!projectId || !sourceNoteId) return false;
+        async (
+            sourceNoteId: string,
+            targetNoteIds: string[],
+            overrideProjectId?: string | null
+        ): Promise<boolean> => {
+            const resolvedProjectId = overrideProjectId ?? projectId;
+            if (!resolvedProjectId || !sourceNoteId) return false;
 
             const uniqueTargets = Array.from(
                 new Set(targetNoteIds.filter((id) => Boolean(id) && id !== sourceNoteId))
             );
 
             const previous = linksRef.current;
-            const preserved = previous.filter((l) => l.sourceNoteId !== sourceNoteId);
+            const preserved = previous.filter(
+                (l) => !(l.projectId === resolvedProjectId && l.sourceNoteId === sourceNoteId)
+            );
             const existingByTarget = new Map(
                 previous
-                    .filter((l) => l.sourceNoteId === sourceNoteId)
+                    .filter(
+                        (l) => l.projectId === resolvedProjectId && l.sourceNoteId === sourceNoteId
+                    )
                     .map((l) => [l.targetNoteId, l])
             );
 
@@ -102,7 +142,7 @@ export function useNoteLinks(projectId: string | null) {
                 if (existing) return existing;
                 return {
                     id: `temp-${sourceNoteId}-${targetNoteId}`,
-                    projectId,
+                    projectId: resolvedProjectId,
                     sourceNoteId,
                     targetNoteId,
                     userId: DEFAULT_USER_ID,
@@ -117,12 +157,15 @@ export function useNoteLinks(projectId: string | null) {
 
             try {
                 const updated = await graphCommands.setForNote(
-                    projectId,
+                    resolvedProjectId,
                     sourceNoteId,
                     uniqueTargets
                 );
                 if (Array.isArray(updated)) {
-                    applyLinks(updated);
+                    const otherProjects = linksRef.current.filter(
+                        (l) => l.projectId !== resolvedProjectId
+                    );
+                    applyLinks([...otherProjects, ...updated]);
                 }
                 return true;
             } catch (err: unknown) {
@@ -140,42 +183,67 @@ export function useNoteLinks(projectId: string | null) {
         async (
             sourceNoteId: string,
             targetNoteId: string,
-            label: string | null = null
+            label: string | null = null,
+            overrideProjectId?: string | null
         ): Promise<boolean> => {
-            if (!projectId || !sourceNoteId || !targetNoteId || sourceNoteId === targetNoteId) {
+            const resolvedProjectId = overrideProjectId ?? projectId;
+            if (
+                !resolvedProjectId ||
+                !sourceNoteId ||
+                !targetNoteId ||
+                sourceNoteId === targetNoteId
+            ) {
                 return false;
             }
 
-            const alreadyExists = linksRef.current.some(
-                (l) => l.sourceNoteId === sourceNoteId && l.targetNoteId === targetNoteId
-            );
-            if (alreadyExists) return true;
-
             const previous = linksRef.current;
-            const tempLink: NoteLinkDto = {
-                id: `temp-${sourceNoteId}-${targetNoteId}`,
-                projectId,
-                sourceNoteId,
-                targetNoteId,
-                userId: DEFAULT_USER_ID,
-                label,
-                createdAt: new Date().toISOString(),
-            };
+            const existing = previous.find(
+                (l) =>
+                    l.projectId === resolvedProjectId &&
+                    l.sourceNoteId === sourceNoteId &&
+                    l.targetNoteId === targetNoteId
+            );
 
-            applyLinks([...previous, tempLink]);
+            if (existing && existing.label === label) return true;
+
+            const tempId = existing?.id ?? `temp-${sourceNoteId}-${targetNoteId}`;
+            const optimistic: NoteLinkDto = existing
+                ? { ...existing, label }
+                : {
+                    id: tempId,
+                    projectId: resolvedProjectId,
+                    sourceNoteId,
+                    targetNoteId,
+                    userId: DEFAULT_USER_ID,
+                    label,
+                    createdAt: new Date().toISOString(),
+                };
+
+            applyLinks(
+                existing
+                    ? previous.map((l) => (l.id === existing.id ? optimistic : l))
+                    : [...previous, optimistic]
+            );
             setIsSaving(true);
             setError(null);
 
             try {
-                const created = await graphCommands.create(
-                    projectId,
+                const saved = await graphCommands.create(
+                    resolvedProjectId,
                     sourceNoteId,
                     targetNoteId,
                     label
                 );
-                if (created) {
+                if (saved) {
                     applyLinks(
-                        linksRef.current.map((l) => (l.id === tempLink.id ? created : l))
+                        linksRef.current.map((l) =>
+                            l.id === tempId ||
+                            (l.projectId === resolvedProjectId &&
+                                l.sourceNoteId === sourceNoteId &&
+                                l.targetNoteId === targetNoteId)
+                                ? saved
+                                : l
+                        )
                     );
                 }
                 return true;
@@ -190,21 +258,50 @@ export function useNoteLinks(projectId: string | null) {
         [projectId, applyLinks]
     );
 
+    const updateLinkLabel = useCallback(
+        (
+            sourceNoteId: string,
+            targetNoteId: string,
+            label: string | null,
+            overrideProjectId?: string | null
+        ): Promise<boolean> => {
+            const trimmed = label?.trim() ? label.trim() : null;
+            return createLink(sourceNoteId, targetNoteId, trimmed, overrideProjectId);
+        },
+        [createLink]
+    );
+
     const deleteLink = useCallback(
-        async (sourceNoteId: string, targetNoteId: string): Promise<boolean> => {
-            if (!projectId || !sourceNoteId || !targetNoteId) return false;
+        async (
+            sourceNoteId: string,
+            targetNoteId: string,
+            overrideProjectId?: string | null
+        ): Promise<boolean> => {
+            const existing = linksRef.current.find(
+                (l) =>
+                    l.sourceNoteId === sourceNoteId &&
+                    l.targetNoteId === targetNoteId &&
+                    (!overrideProjectId || l.projectId === overrideProjectId)
+            );
+            const resolvedProjectId = overrideProjectId ?? existing?.projectId ?? projectId;
+            if (!resolvedProjectId || !sourceNoteId || !targetNoteId) return false;
 
             const previous = linksRef.current;
             applyLinks(
                 previous.filter(
-                    (l) => !(l.sourceNoteId === sourceNoteId && l.targetNoteId === targetNoteId)
+                    (l) =>
+                        !(
+                            l.projectId === resolvedProjectId &&
+                            l.sourceNoteId === sourceNoteId &&
+                            l.targetNoteId === targetNoteId
+                        )
                 )
             );
             setIsSaving(true);
             setError(null);
 
             try {
-                await graphCommands.delete(projectId, sourceNoteId, targetNoteId);
+                await graphCommands.delete(resolvedProjectId, sourceNoteId, targetNoteId);
                 return true;
             } catch (err: unknown) {
                 applyLinks(previous);
@@ -215,6 +312,36 @@ export function useNoteLinks(projectId: string | null) {
             }
         },
         [projectId, applyLinks]
+    );
+
+    const unlinkAllForNote = useCallback(
+        async (noteId: string): Promise<boolean> => {
+            if (!noteId) return false;
+
+            const previous = linksRef.current;
+            const hasLinks = previous.some(
+                (l) => l.sourceNoteId === noteId || l.targetNoteId === noteId
+            );
+            if (!hasLinks) return true;
+
+            applyLinks(
+                previous.filter((l) => l.sourceNoteId !== noteId && l.targetNoteId !== noteId)
+            );
+            setIsSaving(true);
+            setError(null);
+
+            try {
+                await graphCommands.cleanupForNote(noteId);
+                return true;
+            } catch (err: unknown) {
+                applyLinks(previous);
+                setError(getErrorMessage(err, 'Не удалось отвязать заметку.'));
+                return false;
+            } finally {
+                setIsSaving(false);
+            }
+        },
+        [applyLinks]
     );
 
     const cleanupNoteLinks = useCallback(
@@ -266,7 +393,9 @@ export function useNoteLinks(projectId: string | null) {
         refreshLinks,
         setLinksForNote,
         createLink,
+        updateLinkLabel,
         deleteLink,
+        unlinkAllForNote,
         cleanupNoteLinks,
         getManualTargetIds,
         getManualBacklinkSourceIds,

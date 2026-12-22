@@ -6,7 +6,7 @@ import {
     Loader2,
     Network,
     RefreshCw,
-    Trash2,
+    Unlink,
     X,
 } from 'lucide-react';
 import type { NoteLinkDto } from '../../api/commands';
@@ -23,6 +23,7 @@ interface NoteLinksPanelProps {
     isSaving?: boolean;
     onOpenLinkModal: (noteId: string) => void;
     onRemoveManualLink: (sourceNoteId: string, targetNoteId: string) => void;
+    onUnlinkAll?: (noteId: string) => void;
     onSelectNote: (noteId: string) => void;
     onRefresh?: () => void;
     onOpenInGraph?: (noteId: string) => void;
@@ -56,6 +57,7 @@ export function NoteLinksPanel({
                                    isSaving = false,
                                    onOpenLinkModal,
                                    onRemoveManualLink,
+                                   onUnlinkAll,
                                    onSelectNote,
                                    onRefresh,
                                    onOpenInGraph,
@@ -77,8 +79,15 @@ export function NoteLinksPanel({
         [activeNote?.id, projectNotes, manualLinks, getNoteContent]
     );
 
+    const hasManualLinks = useMemo(() => {
+        if (!activeNote) return false;
+        return manualLinks.some(
+            (l) => l.sourceNoteId === activeNote.id || l.targetNoteId === activeNote.id
+        );
+    }, [activeNote, manualLinks]);
+
     return (
-        <aside className="w-72 shrink-0 border-l border-[#262626] bg-[#161616] flex flex-col h-full select-none">
+        <aside className="w-76 shrink-0 border-l border-[#262626] bg-[#161616] flex flex-col h-full select-none">
             <div className="px-3 py-2.5 border-b border-[#262626] flex items-center justify-between bg-[#1b1b1b]">
                 <div className="flex items-center gap-1.5 text-xs font-medium text-gray-200">
                     <Link2 size={14} className="text-blue-400" />
@@ -114,8 +123,8 @@ export function NoteLinksPanel({
 
             {!activeNote ? (
                 <div className="p-4 text-xs text-gray-500 leading-relaxed">
-                    Выберите заметку на графе или в списке слева, чтобы просмотреть и настроить её
-                    связи.
+                    Выберите заметку на графе или в списке слева, чтобы просмотреть, связать или
+                    отвязать её связи.
                 </div>
             ) : (
                 <>
@@ -142,6 +151,18 @@ export function NoteLinksPanel({
                                 <Link2 size={14} />
                                 <span>Связать с заметками…</span>
                             </button>
+
+                            {onUnlinkAll && hasManualLinks && (
+                                <button
+                                    type="button"
+                                    disabled={isSaving}
+                                    onClick={() => onUnlinkAll(activeNote.id)}
+                                    className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-300 text-xs transition-colors disabled:opacity-50"
+                                >
+                                    <Unlink size={13} />
+                                    <span>Отвязать все ручные связи</span>
+                                </button>
+                            )}
 
                             {onOpenInGraph && (
                                 <button
@@ -182,18 +203,25 @@ export function NoteLinksPanel({
                                         return (
                                             <div
                                                 key={`out-${entry.noteId}`}
-                                                className="group flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#1d1d1d] hover:bg-[#252525] transition-colors"
+                                                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#1d1d1d] hover:bg-[#252525] transition-colors"
                                             >
                                                 <button
                                                     type="button"
                                                     onClick={() => onSelectNote(target.id)}
-                                                    className="min-w-0 flex-1 text-left flex items-center gap-1.5"
+                                                    className="min-w-0 flex-1 text-left space-y-0.5"
                                                     title={target.title}
                                                 >
-                                                    <span className="truncate text-gray-200">
-                                                        {target.title}
-                                                    </span>
-                                                    <OriginBadge origin={entry.origin} />
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <span className="truncate text-gray-200">
+                                                            {target.title}
+                                                        </span>
+                                                        <OriginBadge origin={entry.origin} />
+                                                    </div>
+                                                    {entry.label && (
+                                                        <div className="text-[10px] text-blue-300/80 truncate">
+                                                            #{entry.label}
+                                                        </div>
+                                                    )}
                                                 </button>
 
                                                 {canDeleteManual && (
@@ -206,10 +234,11 @@ export function NoteLinksPanel({
                                                                 target.id
                                                             )
                                                         }
-                                                        title="Удалить ручную связь"
-                                                        className="text-gray-600 hover:text-red-400 p-0.5 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-30"
+                                                        title="Отвязать заметку"
+                                                        className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-gray-400 hover:text-red-300 hover:bg-red-500/15 transition-colors shrink-0 disabled:opacity-30"
                                                     >
-                                                        <Trash2 size={12} />
+                                                        <Unlink size={11} />
+                                                        <span>Отвязать</span>
                                                     </button>
                                                 )}
                                             </div>
@@ -244,18 +273,25 @@ export function NoteLinksPanel({
                                         return (
                                             <div
                                                 key={`in-${entry.noteId}`}
-                                                className="group flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#1d1d1d] hover:bg-[#252525] transition-colors"
+                                                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#1d1d1d] hover:bg-[#252525] transition-colors"
                                             >
                                                 <button
                                                     type="button"
                                                     onClick={() => onSelectNote(source.id)}
-                                                    className="min-w-0 flex-1 text-left flex items-center gap-1.5"
+                                                    className="min-w-0 flex-1 text-left space-y-0.5"
                                                     title={source.title}
                                                 >
-                                                    <span className="truncate text-gray-300">
-                                                        {source.title}
-                                                    </span>
-                                                    <OriginBadge origin={entry.origin} />
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <span className="truncate text-gray-300">
+                                                            {source.title}
+                                                        </span>
+                                                        <OriginBadge origin={entry.origin} />
+                                                    </div>
+                                                    {entry.label && (
+                                                        <div className="text-[10px] text-emerald-300/80 truncate">
+                                                            #{entry.label}
+                                                        </div>
+                                                    )}
                                                 </button>
 
                                                 {canDeleteManual && (
@@ -268,10 +304,11 @@ export function NoteLinksPanel({
                                                                 activeNote.id
                                                             )
                                                         }
-                                                        title="Удалить входящую ручную связь"
-                                                        className="text-gray-600 hover:text-red-400 p-0.5 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-30"
+                                                        title="Отвязать входящую связь"
+                                                        className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-gray-400 hover:text-red-300 hover:bg-red-500/15 transition-colors shrink-0 disabled:opacity-30"
                                                     >
-                                                        <Trash2 size={12} />
+                                                        <Unlink size={11} />
+                                                        <span>Отвязать</span>
                                                     </button>
                                                 )}
                                             </div>

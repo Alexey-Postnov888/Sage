@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
     ArrowLeft,
+    ChevronRight,
     Crosshair,
     ExternalLink,
+    Folder as FolderIcon,
     Maximize2,
     PanelRight,
     RotateCcw,
@@ -13,14 +15,18 @@ import {
 import { DEFAULT_GRAPH_SETTINGS, type GraphSettings } from '../../types/graph';
 
 interface GraphToolbarProps {
+    workspaceTitle?: string;
     projectTitle: string;
+    highlightedFolderTitle?: string | null;
     activeNoteTitle: string | null;
+    canShowWorkspaceScope?: boolean;
     searchQuery: string;
     onSearchChange: (value: string) => void;
     settings: GraphSettings;
     onSettingsChange: (next: GraphSettings) => void;
     isLinksPanelOpen: boolean;
     onToggleLinksPanel: () => void;
+    onClearHighlightedFolder?: () => void;
     onFitView: () => void;
     onFocusActiveNode: () => void;
     onOpenActiveNote: () => void;
@@ -29,14 +35,18 @@ interface GraphToolbarProps {
 }
 
 export function GraphToolbar({
+                                 workspaceTitle,
                                  projectTitle,
+                                 highlightedFolderTitle = null,
                                  activeNoteTitle,
+                                 canShowWorkspaceScope = false,
                                  searchQuery,
                                  onSearchChange,
                                  settings,
                                  onSettingsChange,
                                  isLinksPanelOpen,
                                  onToggleLinksPanel,
+                                 onClearHighlightedFolder,
                                  onFitView,
                                  onFocusActiveNode,
                                  onOpenActiveNote,
@@ -63,7 +73,7 @@ export function GraphToolbar({
 
     return (
         <div className="relative flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#181818] border-b border-[#262626] text-xs shrink-0 z-20">
-            {/* Левая группа: возврат + режим графа + поиск */}
+            {/* Левая группа: возврат + хлебные крошки + масштаб + поиск */}
             <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <button
                     type="button"
@@ -75,24 +85,74 @@ export function GraphToolbar({
                     <span>Редактор</span>
                 </button>
 
-                <div className="hidden lg:flex items-center gap-1.5 text-gray-400 px-1 max-w-[160px]">
-                    <span className="truncate font-medium text-gray-300" title={projectTitle}>
-                        {projectTitle}
+                {/* Хлебные крошки Воркспейс › Проект › Папка */}
+                <div className="hidden lg:flex items-center gap-1 text-gray-400 px-1 min-w-0 max-w-[340px]">
+                    {workspaceTitle && (
+                        <>
+                            <span
+                                className="truncate max-w-[110px] text-gray-500"
+                                title={`Воркспейс: ${workspaceTitle}`}
+                            >
+                                {workspaceTitle}
+                            </span>
+                            <ChevronRight size={12} className="text-gray-600 shrink-0" />
+                        </>
+                    )}
+                    <span
+                        className="truncate max-w-[120px] font-medium text-gray-300"
+                        title={`Проект: ${projectTitle}`}
+                    >
+                        {settings.scope === 'workspace' ? 'Все проекты' : projectTitle}
                     </span>
+
+                    {highlightedFolderTitle && (
+                        <>
+                            <ChevronRight size={12} className="text-gray-600 shrink-0" />
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 max-w-[130px]">
+                                <FolderIcon size={11} className="shrink-0" />
+                                <span className="truncate">{highlightedFolderTitle}</span>
+                                {onClearHighlightedFolder && (
+                                    <button
+                                        type="button"
+                                        onClick={onClearHighlightedFolder}
+                                        title="Снять выделение папки"
+                                        className="hover:text-white transition-colors shrink-0"
+                                    >
+                                        <X size={11} />
+                                    </button>
+                                )}
+                            </span>
+                        </>
+                    )}
                 </div>
 
-                {/* Глобальный / Локальный */}
+                {/* Масштаб: Воркспейс / Проект / Локальный */}
                 <div className="flex items-center bg-[#121212] border border-[#2c2c2c] rounded p-0.5">
+                    {canShowWorkspaceScope && (
+                        <button
+                            type="button"
+                            onClick={() => onSettingsChange({ ...settings, scope: 'workspace' })}
+                            title="Показать все заметки и папки текущего воркспейса"
+                            className={`px-2 py-1 rounded transition-colors ${
+                                settings.scope === 'workspace'
+                                    ? 'bg-purple-500/20 text-purple-300'
+                                    : 'text-gray-500 hover:text-gray-300'
+                            }`}
+                        >
+                            Воркспейс
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={() => onSettingsChange({ ...settings, scope: 'global' })}
+                        title="Показать граф текущего проекта"
                         className={`px-2 py-1 rounded transition-colors ${
                             settings.scope === 'global'
                                 ? 'bg-[#2a2a2a] text-gray-100'
                                 : 'text-gray-500 hover:text-gray-300'
                         }`}
                     >
-                        Глобальный
+                        Проект
                     </button>
                     <button
                         type="button"
@@ -136,7 +196,7 @@ export function GraphToolbar({
                 )}
 
                 {/* Поиск */}
-                <div className="relative w-44 sm:w-56">
+                <div className="relative w-40 sm:w-52">
                     <Search
                         size={13}
                         className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500"
@@ -170,7 +230,7 @@ export function GraphToolbar({
                         type="button"
                         onClick={onOpenActiveNote}
                         title={`Открыть "${activeNoteTitle}" в редакторе`}
-                        className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/35 text-blue-300 transition-colors max-w-[180px]"
+                        className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/35 text-blue-300 transition-colors max-w-[170px]"
                     >
                         <ExternalLink size={12} className="shrink-0" />
                         <span className="truncate">{activeNoteTitle}</span>
@@ -212,7 +272,7 @@ export function GraphToolbar({
                     </button>
 
                     {isSettingsOpen && (
-                        <div className="absolute right-0 top-full mt-1.5 z-30 w-72 bg-[#1c1c1e] border border-[#303036] rounded-lg shadow-2xl p-3.5 space-y-3.5">
+                        <div className="absolute right-0 top-full mt-1.5 z-30 w-72 bg-[#1c1c1e] border border-[#303036] rounded-lg shadow-2xl p-3.5 space-y-3.5 max-h-[80vh] overflow-y-auto custom-scrollbar">
                             <div className="space-y-2">
                                 <div className="text-[11px] uppercase tracking-wider text-gray-500">
                                     Фильтры
@@ -251,8 +311,28 @@ export function GraphToolbar({
 
                             <div className="border-t border-[#2a2a30] pt-3 space-y-2">
                                 <div className="text-[11px] uppercase tracking-wider text-gray-500">
-                                    Отображение
+                                    Структура и отображение
                                 </div>
+                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                    <span>Узлы-папки</span>
+                                    <input
+                                        type="checkbox"
+                                        checked={settings.showFolderNodes}
+                                        onChange={(e) =>
+                                            toggleSetting('showFolderNodes', e.target.checked)
+                                        }
+                                    />
+                                </label>
+                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                    <span>Облака-кластеры папок</span>
+                                    <input
+                                        type="checkbox"
+                                        checked={settings.showFolderClusters}
+                                        onChange={(e) =>
+                                            toggleSetting('showFolderClusters', e.target.checked)
+                                        }
+                                    />
+                                </label>
                                 <label className="flex items-center justify-between text-gray-300 cursor-pointer">
                                     <span>Цвета по папкам</span>
                                     <input
@@ -280,6 +360,16 @@ export function GraphToolbar({
                                         checked={settings.showLabels}
                                         onChange={(e) =>
                                             toggleSetting('showLabels', e.target.checked)
+                                        }
+                                    />
+                                </label>
+                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                    <span>Подписи связей</span>
+                                    <input
+                                        type="checkbox"
+                                        checked={settings.showEdgeLabels}
+                                        onChange={(e) =>
+                                            toggleSetting('showEdgeLabels', e.target.checked)
                                         }
                                     />
                                 </label>

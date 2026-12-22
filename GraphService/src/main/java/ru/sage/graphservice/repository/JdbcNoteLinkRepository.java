@@ -73,7 +73,7 @@ public class JdbcNoteLinkRepository implements NoteLinkRepository {
                 """
                 INSERT INTO note_links (id, project_id, source_note_id, target_note_id, user_id, label, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (project_id, source_note_id, target_note_id) DO NOTHING
+                ON CONFLICT (project_id, source_note_id, target_note_id) DO UPDATE SET label = EXCLUDED.label
                 """,
                 link.id(),
                 link.projectId(),
