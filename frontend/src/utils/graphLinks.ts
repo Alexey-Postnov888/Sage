@@ -1,4 +1,4 @@
-import type { Folder, Note } from '../types';
+import type { Folder, Note, Project } from '../types';
 import type { NoteLinkDto } from '../api/commands';
 import type {
     GraphData,
@@ -15,16 +15,27 @@ import type {
 const FOLDER_NODE_PREFIX = 'folder:';
 
 const FOLDER_PALETTE = [
-    '#60a5fa', // blue
-    '#a78bfa', // violet
-    '#34d399', // emerald
-    '#fbbf24', // amber
-    '#f472b6', // pink
-    '#38bdf8', // sky
-    '#fb923c', // orange
-    '#2dd4bf', // teal
-    '#c084fc', // purple
-    '#a3e635', // lime
+    '#60a5fa',
+    '#a78bfa',
+    '#34d399',
+    '#fbbf24',
+    '#f472b6',
+    '#38bdf8',
+    '#fb923c',
+    '#2dd4bf',
+    '#c084fc',
+    '#a3e635',
+] as const;
+
+const PROJECT_PALETTE = [
+    '#60a5fa',
+    '#c084fc',
+    '#34d399',
+    '#fbbf24',
+    '#f472b6',
+    '#22d3ee',
+    '#fb923c',
+    '#818cf8',
 ] as const;
 
 const ROOT_NODE_COLOR = '#94a3b8';
@@ -57,9 +68,52 @@ export function getFolderColor(folderId: string | null): string {
     return FOLDER_PALETTE[index];
 }
 
-/**
- * Возвращает множество id самой папки и всех её вложенных подпапок.
- */
+export function getProjectColor(projectId: string | null): string {
+    if (!projectId) return '#818cf8';
+    let hash = 0;
+    for (let i = 0; i < projectId.length; i++) {
+        hash = (hash * 37 + projectId.charCodeAt(i)) | 0;
+    }
+    const index = Math.abs(hash) % PROJECT_PALETTE.length;
+    return PROJECT_PALETTE[index];
+}
+
+export function getRootFolderId(
+    folderId: string | null,
+    folderById: Map<string, Folder>
+): string | null {
+    if (!folderId) return null;
+    let cursor: string | null = folderId;
+    let root = folderId;
+    const guard = new Set<string>();
+
+    while (cursor && !guard.has(cursor)) {
+        guard.add(cursor);
+        root = cursor;
+        const parentId = folderById.get(cursor)?.parentId ?? null;
+        if (!parentId || !folderById.has(parentId)) break;
+        cursor = parentId;
+    }
+    return root;
+}
+
+export function getFolderDepth(
+    folderId: string | null,
+    folderById: Map<string, Folder>
+): number {
+    if (!folderId) return 0;
+    let depth = 0;
+    let cursor = folderById.get(folderId)?.parentId ?? null;
+    const guard = new Set<string>([folderId]);
+
+    while (cursor && !guard.has(cursor) && folderById.has(cursor)) {
+        guard.add(cursor);
+        depth++;
+        cursor = folderById.get(cursor)?.parentId ?? null;
+    }
+    return depth;
+}
+
 export function getFolderDescendantIds(folders: Folder[], rootFolderId: string): Set<string> {
     const result = new Set<string>([rootFolderId]);
     let added = true;
@@ -188,9 +242,6 @@ export function getNoteConnections(
     };
 }
 
-/**
- * Поиск кратчайшего пути между двумя узлами по связям между заметками (BFS).
- */
 export function findShortestPath(
     startNodeId: string,
     endNodeId: string,
@@ -259,6 +310,7 @@ export function findShortestPath(
 interface BuildGraphOptions {
     notes: Note[];
     folders?: Folder[];
+    projects?: Project[];
     manualLinks: NoteLinkDto[];
     settings: GraphSettings;
     activeNoteId: string | null;
@@ -329,6 +381,7 @@ function getTopmostCollapsedFolderId(
 export function buildGraphData({
                                    notes,
                                    folders = [],
+                                   projects = [],
                                    manualLinks,
                                    settings,
                                    activeNoteId,
@@ -339,6 +392,7 @@ export function buildGraphData({
                                }: BuildGraphOptions): GraphData {
     const noteById = new Map(notes.map((n) => [n.id, n]));
     const folderById = new Map(folders.map((f) => [f.id, f]));
+    const projectById = new Map(projects.map((p) => [p.id, p]));
 
     const directedMap = new Map<
         string,
@@ -448,8 +502,8 @@ export function buildGraphData({
             isBidirectional: true,
             label: prev.label ?? dir.label,
             projectId: prev.projectId ?? dir.projectId,
-            manualSourceNoteId: prev.manualSourceNoteId ?? dir.manualSourceNoteId,
-            manualTargetNoteId: prev.manualTargetNoteId ?? dir.manualTargetNoteId,
+            manualSourceNoteId: prev.manualSourceNoteId ?? (origin === 'manual' ? dir.source : undefined),
+            manualTargetNoteId: prev.manualTargetNoteId ?? (origin === 'manual' ? dir.target : undefined),
         });
     }
 
@@ -472,7 +526,6 @@ export function buildGraphData({
         filteredNotes = notes.filter((n) => (noteDegreeCount.get(n.id) ?? 0) > 0);
     }
 
-    // Учитываем сворачивание папок (работает при включённых узлах-папках)
     const activeFolderMode = settings.showFolderNodes && folders.length > 0;
     const collapsedChildCounts = new Map<string, number>();
     const rerouteNoteToNode = new Map<string, string>();
@@ -500,7 +553,6 @@ export function buildGraphData({
 
     const visibleNoteIds = new Set(visibleNotes.map((n) => n.id));
 
-    // Определяем видимые узлы-папки
     const visibleFolders: Folder[] = [];
     const folderNoteCounts = new Map<string, number>();
 
@@ -513,8 +565,12 @@ export function buildGraphData({
         const neededFolderIds = new Set<string>();
         if (settings.scope === 'local') {
             for (const note of visibleNotes) {
-                if (note.folderId && folderById.has(note.folderId)) {
-                    neededFolderIds.add(note.folderId);
+                let cursor = note.folderId;
+                const guard = new Set<string>();
+                while (cursor && !guard.has(cursor) && folderById.has(cursor)) {
+                    guard.add(cursor);
+                    neededFolderIds.add(cursor);
+                    cursor = folderById.get(cursor)?.parentId ?? null;
                 }
             }
         } else {
@@ -546,7 +602,6 @@ export function buildGraphData({
     const visibleFolderNodeIds = new Set(visibleFolders.map((f) => makeFolderNodeId(f.id)));
     const allVisibleNodeIds = new Set<string>([...visibleNoteIds, ...visibleFolderNodeIds]);
 
-    // Пересобираем рёбра с учётом перенаправления в свёрнутые папки
     const finalEdgeMap = new Map<string, GraphEdge>();
 
     for (const edge of allNoteEdges) {
@@ -578,7 +633,6 @@ export function buildGraphData({
         }
     }
 
-    // Структурные рёбра: Папка -> Заметка и Родительская папка -> Подпапка
     if (activeFolderMode) {
         for (const folder of visibleFolders) {
             if (folder.parentId) {
@@ -615,8 +669,34 @@ export function buildGraphData({
     }
 
     const edges = Array.from(finalEdgeMap.values());
+
+    const distinctProjectIds = Array.from(
+        new Set<string>([
+            ...visibleFolders.map((f) => f.projectId),
+            ...visibleNotes.map((n) => n.projectId),
+        ])
+    );
+    const projectCenters = new Map<string, { x: number; y: number }>();
+    if (distinctProjectIds.length > 1) {
+        const cols = Math.ceil(Math.sqrt(distinctProjectIds.length));
+        const rows = Math.ceil(distinctProjectIds.length / cols);
+        const cellSpacingX = 520;
+        const cellSpacingY = 460;
+        distinctProjectIds.forEach((pid, idx) => {
+            const col = idx % cols;
+            const row = Math.floor(idx / cols);
+            projectCenters.set(pid, {
+                x: (col - (cols - 1) / 2) * cellSpacingX,
+                y: (row - (rows - 1) / 2) * cellSpacingY,
+            });
+        });
+    } else if (distinctProjectIds.length === 1) {
+        projectCenters.set(distinctProjectIds[0], { x: 0, y: 0 });
+    }
+
     const totalNodesCount = Math.max(visibleNotes.length + visibleFolders.length, 1);
-    const radius = Math.max(130, Math.sqrt(totalNodesCount) * 62);
+    const baseRadius =
+        distinctProjectIds.length > 1 ? 95 : Math.max(130, Math.sqrt(totalNodesCount) * 62);
 
     const nodes: GraphNode[] = [];
     let nodeIndex = 0;
@@ -625,27 +705,37 @@ export function buildGraphData({
         const nodeId = makeFolderNodeId(folder.id);
         const saved = existingPositions?.get(nodeId);
         const angle = (2 * Math.PI * nodeIndex++) / totalNodesCount;
+        const center = projectCenters.get(folder.projectId) ?? { x: 0, y: 0 };
+
         const isCollapsed = Boolean(collapsedFolderIds?.has(folder.id));
         const directCount = folderNoteCounts.get(folder.id) ?? 0;
         const collapsedCount = collapsedChildCounts.get(folder.id) ?? 0;
+        const rootFolderId = getRootFolderId(folder.id, folderById) ?? folder.id;
+        const depth = getFolderDepth(folder.id, folderById);
+
+        const color = settings.colorByFolder ? getFolderColor(rootFolderId) : '#94a3b8';
 
         nodes.push({
             id: nodeId,
             kind: 'folder',
             entityId: folder.id,
             projectId: folder.projectId,
+            projectName: projectById.get(folder.projectId)?.title,
             title: folder.title,
             folderId: folder.id,
+            parentFolderId: folder.parentId,
+            rootFolderId,
             folderName: folder.title,
-            color: settings.colorByFolder ? getFolderColor(folder.id) : '#94a3b8',
+            depth,
+            color,
             degree: directCount + collapsedCount,
             incomingCount: 0,
             outgoingCount: directCount + collapsedCount,
             childCount: isCollapsed ? collapsedCount : directCount,
             isCollapsed,
             isPinned: Boolean(pinnedNodeIds?.has(nodeId)),
-            x: saved?.x ?? Math.cos(angle) * (radius * 0.72),
-            y: saved?.y ?? Math.sin(angle) * (radius * 0.72),
+            x: saved?.x ?? center.x + Math.cos(angle) * (baseRadius * 0.65),
+            y: saved?.y ?? center.y + Math.sin(angle) * (baseRadius * 0.65),
             vx: saved?.vx ?? 0,
             vy: saved?.vy ?? 0,
         });
@@ -654,24 +744,35 @@ export function buildGraphData({
     for (const note of visibleNotes) {
         const saved = existingPositions?.get(note.id);
         const angle = (2 * Math.PI * nodeIndex++) / totalNodesCount;
+        const center = projectCenters.get(note.projectId) ?? { x: 0, y: 0 };
+
         const folderId = note.folderId ?? null;
+        const rootFolderId = getRootFolderId(folderId, folderById);
+        const color = settings.colorByFolder
+            ? folderId
+                ? getFolderColor(rootFolderId)
+                : getProjectColor(note.projectId)
+            : '#cbd5e1';
 
         nodes.push({
             id: note.id,
             kind: 'note',
             entityId: note.id,
             projectId: note.projectId,
+            projectName: projectById.get(note.projectId)?.title,
             title: note.title,
             folderId,
+            rootFolderId,
             folderName: note.folder,
-            color: settings.colorByFolder ? getFolderColor(folderId) : '#cbd5e1',
+            depth: folderId ? getFolderDepth(folderId, folderById) + 1 : 0,
+            color,
             degree: noteDegreeCount.get(note.id) ?? 0,
             incomingCount: incomingCount.get(note.id) ?? 0,
             outgoingCount: outgoingCount.get(note.id) ?? 0,
             childCount: 0,
             isPinned: Boolean(pinnedNodeIds?.has(note.id)),
-            x: saved?.x ?? Math.cos(angle) * radius,
-            y: saved?.y ?? Math.sin(angle) * radius,
+            x: saved?.x ?? center.x + Math.cos(angle) * baseRadius,
+            y: saved?.y ?? center.y + Math.sin(angle) * baseRadius,
             vx: saved?.vx ?? 0,
             vy: saved?.vy ?? 0,
         });

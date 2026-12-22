@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, Link2, Network, Route, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { CheckSquare, FilePlus2, Link2, Network, Route, X } from 'lucide-react';
 import type { NoteLinkDto } from '../../api/commands';
-import type { Folder, Note } from '../../types';
+import type { Folder, Note, Project } from '../../types';
 import {
     DEFAULT_GRAPH_SETTINGS,
     type GraphEdge,
+    type GraphNode,
     type GraphPositionsMap,
     type GraphSettings,
 } from '../../types/graph';
@@ -20,8 +21,17 @@ import { NoteLinksPanel } from './NoteLinksPanel';
 
 type StringSet = Set<string>;
 
+interface QuickCreateDraft {
+    type: 'note' | 'folder' | 'project';
+    folderId: string | null;
+    projectId: string | null;
+    parentLabel: string;
+}
+
 interface GraphsWorkspaceViewProps {
+    workspaceId?: string | null;
     workspaceTitle?: string;
+    workspaceProjects?: Project[];
     projectId: string | null;
     projectTitle: string;
     projectNotes: Note[];
@@ -39,6 +49,17 @@ interface GraphsWorkspaceViewProps {
     onSelectNote: (noteId: string) => void;
     onOpenNoteInEditor: (noteId: string) => void;
     onOpenLinkModal: (noteId: string) => void;
+    onCreateProjectInGraph?: (title: string) => Promise<void> | void;
+    onCreateNoteInGraph?: (
+        title: string,
+        folderId: string | null,
+        projectId: string | null
+    ) => Promise<void> | void;
+    onCreateFolderInGraph?: (
+        title: string,
+        parentFolderId: string | null,
+        projectId: string | null
+    ) => Promise<void> | void;
     onCreateManualLink?: (
         sourceNoteId: string,
         targetNoteId: string,
@@ -61,7 +82,9 @@ interface GraphsWorkspaceViewProps {
 }
 
 export function GraphsWorkspaceView({
+                                        workspaceId = null,
                                         workspaceTitle,
+                                        workspaceProjects = [],
                                         projectId,
                                         projectTitle,
                                         projectNotes,
@@ -79,6 +102,9 @@ export function GraphsWorkspaceView({
                                         onSelectNote,
                                         onOpenNoteInEditor,
                                         onOpenLinkModal,
+                                        onCreateProjectInGraph,
+                                        onCreateNoteInGraph,
+                                        onCreateFolderInGraph,
                                         onCreateManualLink,
                                         onUpdateManualLinkLabel,
                                         onRemoveManualLink,
@@ -102,7 +128,12 @@ export function GraphsWorkspaceView({
     const [pathStartNoteId, setPathStartNoteId] = useState<string | null>(null);
     const [pathEndNoteId, setPathEndNoteId] = useState<string | null>(null);
 
+    const [quickCreate, setQuickCreate] = useState<QuickCreateDraft | null>(null);
+    const [quickCreateTitle, setQuickCreateTitle] = useState('');
+    const [isCreatingItem, setIsCreatingItem] = useState(false);
+
     const positionsCacheRef = useRef<GraphPositionsMap>(new Map());
+    const prevScopeRef = useRef(settings.scope);
 
     const isControlledFolder = highlightedFolderId !== undefined;
     const activeHighlightedFolderId = isControlledFolder
@@ -121,14 +152,12 @@ export function GraphsWorkspaceView({
         }
     };
 
-    // Фокусируем камеру при внешней подсветке папки (например, кликом из сайдбара)
     useEffect(() => {
         if (activeHighlightedFolderId) {
             setFocusFolderSignal((n) => n + 1);
         }
     }, [activeHighlightedFolderId]);
 
-    // Сброс кэша и временных выделений при смене проекта
     useEffect(() => {
         positionsCacheRef.current.clear();
         setSearchQuery('');
@@ -137,8 +166,21 @@ export function GraphsWorkspaceView({
         setSelectedNodeIds(new Set());
         setPathStartNoteId(null);
         setPathEndNoteId(null);
+        setQuickCreate(null);
         setFitSignal((n) => n + 1);
     }, [projectId]);
+
+    useEffect(() => {
+        if (prevScopeRef.current !== settings.scope) {
+            prevScopeRef.current = settings.scope;
+            positionsCacheRef.current.clear();
+            setSelectedNodeIds(new Set());
+            setPathStartNoteId(null);
+            setPathEndNoteId(null);
+            setQuickCreate(null);
+            setFitSignal((n) => n + 1);
+        }
+    }, [settings.scope]);
 
     const canShowWorkspaceScope = Boolean(workspaceNotes && workspaceNotes.length > 0);
     const isWorkspaceScope = settings.scope === 'workspace' && canShowWorkspaceScope;
@@ -166,6 +208,7 @@ export function GraphsWorkspaceView({
             buildGraphData({
                 notes: scopedNotes,
                 folders: scopedFolders,
+                projects: workspaceProjects,
                 manualLinks,
                 settings,
                 activeNoteId: activeNote?.id ?? null,
@@ -177,6 +220,7 @@ export function GraphsWorkspaceView({
         [
             scopedNotes,
             scopedFolders,
+            workspaceProjects,
             manualLinks,
             settings,
             activeNote?.id,
@@ -247,7 +291,6 @@ export function GraphsWorkspaceView({
             edge.projectId
         );
 
-        // Если связь двусторонняя, удаляем и обратную ручную связь, чтобы ребро исчезло полностью
         if (edge.isBidirectional) {
             const hasReverseManual = manualLinks.some(
                 (l) =>
@@ -310,6 +353,112 @@ export function GraphsWorkspaceView({
         }
     };
 
+    const openQuickCreateProject = () => {
+        if (!onCreateProjectInGraph) return;
+        setQuickCreate({
+            type: 'project',
+            folderId: null,
+            projectId: null,
+            parentLabel: workspaceTitle ?? 'Воркспейс',
+        });
+        setQuickCreateTitle('');
+    };
+
+    const openQuickCreateNoteInSpace = (
+        targetProjectId: string,
+        folderId: string | null,
+        label: string
+    ) => {
+        if (!onCreateNoteInGraph) return;
+        setQuickCreate({
+            type: 'note',
+            folderId,
+            projectId: targetProjectId,
+            parentLabel: label,
+        });
+        setQuickCreateTitle('');
+    };
+
+    const openQuickCreateFolderInSpace = (
+        targetProjectId: string,
+        parentFolderId: string | null,
+        label: string
+    ) => {
+        if (!onCreateFolderInGraph) return;
+        setQuickCreate({
+            type: 'folder',
+            folderId: parentFolderId,
+            projectId: targetProjectId,
+            parentLabel: label,
+        });
+        setQuickCreateTitle('');
+    };
+
+    const openQuickCreateNote = (node?: GraphNode) => {
+        if (!onCreateNoteInGraph) return;
+        if (isWorkspaceScope) {
+            const fallbackProjectId = node?.projectId ?? activeNote?.projectId ?? null;
+            if (!fallbackProjectId) return;
+            openQuickCreateNoteInSpace(
+                fallbackProjectId,
+                node?.kind === 'folder' ? node.entityId : null,
+                node?.projectName ?? projectTitle
+            );
+            return;
+        }
+        const targetFolderId = node?.kind === 'folder' ? node.entityId : activeHighlightedFolderId;
+        const targetProjectId = node?.projectId ?? activeNote?.projectId ?? projectId;
+        if (!targetProjectId) return;
+        const parentLabel =
+            node?.kind === 'folder' ? node.title : highlightedFolderTitle ?? projectTitle;
+
+        setQuickCreate({
+            type: 'note',
+            folderId: targetFolderId ?? null,
+            projectId: targetProjectId,
+            parentLabel,
+        });
+        setQuickCreateTitle('');
+    };
+
+    const openQuickCreateFolder = (node: GraphNode) => {
+        if (!onCreateFolderInGraph) return;
+        const targetProjectId = node.projectId || projectId;
+        if (!targetProjectId) return;
+        setQuickCreate({
+            type: 'folder',
+            folderId: node.entityId || null,
+            projectId: targetProjectId,
+            parentLabel: node.title || projectTitle,
+        });
+        setQuickCreateTitle('');
+    };
+
+    const handleQuickCreateSubmit = async (e: FormEvent) => {
+        e.preventDefault();
+        const trimmed = quickCreateTitle.trim();
+        if (!quickCreate || !trimmed || isCreatingItem) return;
+
+        setIsCreatingItem(true);
+        try {
+            if (quickCreate.type === 'project' && onCreateProjectInGraph) {
+                await onCreateProjectInGraph(trimmed);
+            } else if (quickCreate.type === 'note' && onCreateNoteInGraph && quickCreate.projectId) {
+                await onCreateNoteInGraph(trimmed, quickCreate.folderId, quickCreate.projectId);
+            } else if (
+                quickCreate.type === 'folder' &&
+                onCreateFolderInGraph &&
+                quickCreate.projectId
+            ) {
+                await onCreateFolderInGraph(trimmed, quickCreate.folderId, quickCreate.projectId);
+            }
+            setQuickCreate(null);
+            setQuickCreateTitle('');
+        } finally {
+            setIsCreatingItem(false);
+        }
+    };
+
     const selectedNotesCount = selectedNodeIds.size;
     const isPickingPathEnd = Boolean(pathStartNoteId && !pathEndNoteId);
 
@@ -353,15 +502,28 @@ export function GraphsWorkspaceView({
                                     В проекте пока нет заметок
                                 </div>
                                 <div className="text-xs text-gray-500">
-                                    Создайте хотя бы две заметки в боковой панели, чтобы построить
-                                    граф и связать их между собой.
+                                    Создайте хотя бы две заметки в боковой панели или нажмите «+ Заметка»
+                                    сверху, чтобы построить граф.
                                 </div>
                             </div>
+                            {onCreateNoteInGraph && projectId && !isWorkspaceScope && (
+                                <button
+                                    type="button"
+                                    onClick={() => openQuickCreateNote()}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors"
+                                >
+                                    <FilePlus2 size={14} />
+                                    <span>Создать заметку</span>
+                                </button>
+                            )}
                         </div>
                     ) : (
                         <>
                             <GraphCanvas
                                 data={graphData}
+                                projects={workspaceProjects}
+                                workspaceId={workspaceId}
+                                workspaceTitle={workspaceTitle}
                                 settings={settings}
                                 activeNoteId={activeNote?.id ?? null}
                                 searchQuery={searchQuery}
@@ -385,6 +547,21 @@ export function GraphsWorkspaceView({
                                     )
                                 }
                                 onToggleFolderCollapse={handleToggleFolderCollapse}
+                                onCreateProject={
+                                    onCreateProjectInGraph ? openQuickCreateProject : undefined
+                                }
+                                onCreateNoteInSpace={
+                                    onCreateNoteInGraph ? openQuickCreateNoteInSpace : undefined
+                                }
+                                onCreateFolderInSpace={
+                                    onCreateFolderInGraph ? openQuickCreateFolderInSpace : undefined
+                                }
+                                onCreateNoteInNode={
+                                    onCreateNoteInGraph ? openQuickCreateNote : undefined
+                                }
+                                onCreateFolderInNode={
+                                    onCreateFolderInGraph ? openQuickCreateFolder : undefined
+                                }
                                 onShiftCreateLink={
                                     onCreateManualLink ? handleShiftCreateLink : undefined
                                 }
@@ -403,7 +580,6 @@ export function GraphsWorkspaceView({
                                 onCompletePathTo={handleCompletePathTo}
                             />
 
-                            {/* Кликабельная легенда папок */}
                             <GraphLegend
                                 folders={scopedFolders}
                                 notes={scopedNotes}
@@ -414,7 +590,69 @@ export function GraphsWorkspaceView({
                                 onToggleFolderCollapse={handleToggleFolderCollapse}
                             />
 
-                            {/* Плашка поиска пути между двумя заметками */}
+                            {quickCreate && (
+                                <form
+                                    onSubmit={(e) => void handleQuickCreateSubmit(e)}
+                                    className="absolute top-3 right-3 z-30 w-72 bg-[#1a1a1f]/98 border border-[#343440] rounded-lg shadow-2xl p-2.5 space-y-2 backdrop-blur-sm"
+                                >
+                                    <div className="flex items-center justify-between text-[11px] text-gray-400">
+                                        <span className="truncate">
+                                            {quickCreate.type === 'project'
+                                                ? 'Новый проект'
+                                                : quickCreate.type === 'note'
+                                                    ? 'Новая заметка'
+                                                    : 'Новая подпапка'}{' '}
+                                            в{' '}
+                                            <strong className="text-gray-200">
+                                                {quickCreate.parentLabel}
+                                            </strong>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickCreate(null)}
+                                            className="text-gray-500 hover:text-gray-200"
+                                        >
+                                            <X size={13} />
+                                        </button>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <input
+                                            autoFocus
+                                            value={quickCreateTitle}
+                                            disabled={isCreatingItem}
+                                            onChange={(e) => setQuickCreateTitle(e.target.value)}
+                                            placeholder={
+                                                quickCreate.type === 'project'
+                                                    ? 'Название проекта...'
+                                                    : quickCreate.type === 'note'
+                                                        ? 'Название заметки...'
+                                                        : 'Название подпапки...'
+                                            }
+                                            className="flex-1 min-w-0 bg-[#121216] border border-[#2f2f38] rounded px-2 py-1 text-xs text-gray-100 outline-none focus:border-blue-500/60"
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={isCreatingItem || !quickCreateTitle.trim()}
+                                            className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium disabled:opacity-40"
+                                        >
+                                            Создать
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
+
+                            {onCreateNoteInGraph && projectId && !isWorkspaceScope && !quickCreate && (
+                                <button
+                                    type="button"
+                                    onClick={() => openQuickCreateNote()}
+                                    title="Создать заметку в текущей папке или проекте, не выходя из графа"
+                                    className="absolute top-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#18181b]/92 hover:bg-[#232329] border border-[#2e2e36] text-gray-200 text-xs shadow-lg backdrop-blur-sm transition-colors"
+                                >
+                                    <FilePlus2 size={13} className="text-blue-400" />
+                                    <span>+ Заметка</span>
+                                </button>
+                            )}
+
                             {pathStartNoteId && (
                                 <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-lg flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#1a1c20]/95 border border-emerald-500/40 text-xs shadow-xl backdrop-blur-sm">
                                     <Route size={14} className="text-emerald-400 shrink-0" />
@@ -455,7 +693,6 @@ export function GraphsWorkspaceView({
                                 </div>
                             )}
 
-                            {/* Плашка мультивыбора (Ctrl + клик) — база под групповые действия */}
                             {selectedNotesCount > 0 && (
                                 <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#1d1a26]/95 border border-purple-500/45 text-xs shadow-2xl backdrop-blur-sm">
                                     <div className="flex items-center gap-1.5 text-purple-200 font-medium">

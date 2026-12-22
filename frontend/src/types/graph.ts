@@ -6,6 +6,8 @@ export type GraphNodeKind = 'note' | 'folder';
 
 export type GraphEdgeKind = 'note-link' | 'hierarchy';
 
+export type ProjectSpaceShape = 'hex' | 'rect';
+
 export interface GraphNodePosition {
     x: number;
     y: number;
@@ -20,9 +22,13 @@ export interface GraphNode {
     kind: GraphNodeKind;
     entityId: string;
     projectId: string;
+    projectName?: string;
     title: string;
     folderId: string | null;
+    parentFolderId?: string | null;
+    rootFolderId?: string | null;
     folderName: string;
+    depth?: number;
     color: string;
     degree: number;
     incomingCount: number;
@@ -62,6 +68,8 @@ export interface GraphSettings {
     showManualLinks: boolean;
     showFolderNodes: boolean;
     showFolderClusters: boolean;
+    showSpaces: boolean;
+    spaceShape: ProjectSpaceShape;
     showArrows: boolean;
     showLabels: boolean;
     showEdgeLabels: boolean;
@@ -79,6 +87,8 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
     showManualLinks: true,
     showFolderNodes: true,
     showFolderClusters: true,
+    showSpaces: true,
+    spaceShape: 'hex',
     showArrows: true,
     showLabels: true,
     showEdgeLabels: true,
@@ -103,4 +113,17 @@ export interface GraphPathResult {
     nodeIds: string[];
     edgeIds: string[];
     distance: number;
+}
+
+export interface SpaceBox {
+    id: string;
+    kind: 'workspace' | 'project';
+    title: string;
+    color: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    noteCount: number;
+    folderCount: number;
 }

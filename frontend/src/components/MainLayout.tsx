@@ -97,10 +97,15 @@ export function MainLayout() {
 
     const handleOpenNoteFromSidebar = useCallback(
         (noteId: string, options?: { newTab?: boolean }) => {
+            if (isGraphOpen && !options?.newTab) {
+                setGraphHighlightedFolderId(null);
+                setGraphSelectedNoteId(noteId);
+                return;
+            }
             setIsGraphOpen(false);
             splitLayout.openNoteInActivePane(noteId, options);
         },
-        [splitLayout]
+        [isGraphOpen, splitLayout]
     );
 
     const handleOpenNoteInSplitFromSidebar = useCallback(
@@ -137,6 +142,47 @@ export function MainLayout() {
             splitLayout.openNoteInActivePane(noteId);
         },
         [splitLayout]
+    );
+
+    const handleCreateNoteInGraph = useCallback(
+        async (title: string, folderId: string | null, overrideProjectId: string | null) => {
+            const targetProjectId = overrideProjectId ?? notesState.activeProjectId;
+            if (!targetProjectId) return;
+
+            if (targetProjectId !== notesState.activeProjectId) {
+                await notesState.selectProject(targetProjectId);
+            }
+
+            const created = await notesState.createNote(title, folderId, '', { select: false });
+            if (created) {
+                setGraphSelectedNoteId(created.id);
+                if (folderId) {
+                    setGraphHighlightedFolderId(folderId);
+                }
+            }
+        },
+        [notesState]
+    );
+
+    const handleCreateFolderInGraph = useCallback(
+        async (
+            title: string,
+            parentFolderId: string | null,
+            overrideProjectId: string | null
+        ) => {
+            const targetProjectId = overrideProjectId ?? notesState.activeProjectId;
+            if (!targetProjectId) return;
+
+            if (targetProjectId !== notesState.activeProjectId) {
+                await notesState.selectProject(targetProjectId);
+            }
+
+            const created = await notesState.createFolder(title, parentFolderId);
+            if (created) {
+                setGraphHighlightedFolderId(created.id);
+            }
+        },
+        [notesState]
     );
 
     const handleOpenLinkModal = useCallback((noteId: string) => {
@@ -361,7 +407,9 @@ export function MainLayout() {
 
             {isGraphOpen ? (
                 <GraphsWorkspaceView
+                    workspaceId={notesState.activeWorkspaceId}
                     workspaceTitle={activeWorkspaceTitle}
+                    workspaceProjects={notesState.workspaceProjects}
                     projectId={notesState.activeProjectId}
                     projectTitle={activeProjectTitle}
                     projectNotes={notesState.projectNotes}
@@ -379,6 +427,8 @@ export function MainLayout() {
                     onSelectNote={setGraphSelectedNoteId}
                     onOpenNoteInEditor={handleOpenNoteFromGraph}
                     onOpenLinkModal={handleOpenLinkModal}
+                    onCreateNoteInGraph={handleCreateNoteInGraph}
+                    onCreateFolderInGraph={handleCreateFolderInGraph}
                     onCreateManualLink={(sourceId, targetId, overrideProjectId) =>
                         noteLinks.createLink(sourceId, targetId, null, overrideProjectId)
                     }

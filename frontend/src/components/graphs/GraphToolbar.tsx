@@ -12,7 +12,11 @@ import {
     SlidersHorizontal,
     X,
 } from 'lucide-react';
-import { DEFAULT_GRAPH_SETTINGS, type GraphSettings } from '../../types/graph';
+import {
+    DEFAULT_GRAPH_SETTINGS,
+    type GraphSettings,
+    type ProjectSpaceShape,
+} from '../../types/graph';
 
 interface GraphToolbarProps {
     workspaceTitle?: string;
@@ -71,9 +75,12 @@ export function GraphToolbar({
         onSettingsChange({ ...settings, [key]: value });
     };
 
+    const setSpaceShape = (spaceShape: ProjectSpaceShape) => {
+        onSettingsChange({ ...settings, spaceShape });
+    };
+
     return (
-        <div className="relative flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#181818] border-b border-[#262626] text-xs shrink-0 z-20">
-            {/* Левая группа: возврат + хлебные крошки + масштаб + поиск */}
+        <div className="relative flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#181818] border-b border-[#262626] text-xs shrink-0 z-40">
             <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <button
                     type="button"
@@ -85,7 +92,6 @@ export function GraphToolbar({
                     <span>Редактор</span>
                 </button>
 
-                {/* Хлебные крошки Воркспейс › Проект › Папка */}
                 <div className="hidden lg:flex items-center gap-1 text-gray-400 px-1 min-w-0 max-w-[340px]">
                     {workspaceTitle && (
                         <>
@@ -126,13 +132,12 @@ export function GraphToolbar({
                     )}
                 </div>
 
-                {/* Масштаб: Воркспейс / Проект / Локальный */}
                 <div className="flex items-center bg-[#121212] border border-[#2c2c2c] rounded p-0.5">
                     {canShowWorkspaceScope && (
                         <button
                             type="button"
                             onClick={() => onSettingsChange({ ...settings, scope: 'workspace' })}
-                            title="Показать все заметки и папки текущего воркспейса"
+                            title="Показать все проекты воркспейса в виде сот"
                             className={`px-2 py-1 rounded transition-colors ${
                                 settings.scope === 'workspace'
                                     ? 'bg-purple-500/20 text-purple-300'
@@ -195,7 +200,6 @@ export function GraphToolbar({
                     </div>
                 )}
 
-                {/* Поиск */}
                 <div className="relative w-40 sm:w-52">
                     <Search
                         size={13}
@@ -223,7 +227,6 @@ export function GraphToolbar({
                 </span>
             </div>
 
-            {/* Правая группа: действия, настройки, панель связей */}
             <div className="flex items-center gap-1.5">
                 {activeNoteTitle && (
                     <button
@@ -256,7 +259,6 @@ export function GraphToolbar({
                     <Maximize2 size={14} />
                 </button>
 
-                {/* Выпадающая панель настроек */}
                 <div ref={settingsRef} className="relative">
                     <button
                         type="button"
@@ -272,12 +274,12 @@ export function GraphToolbar({
                     </button>
 
                     {isSettingsOpen && (
-                        <div className="absolute right-0 top-full mt-1.5 z-30 w-72 bg-[#1c1c1e] border border-[#303036] rounded-lg shadow-2xl p-3.5 space-y-3.5 max-h-[80vh] overflow-y-auto custom-scrollbar">
+                        <div className="absolute right-0 top-full mt-2 z-50 w-72 bg-[#1a1a1d] border border-[#2e2e36] rounded-xl shadow-2xl p-3.5 space-y-3.5 max-h-[calc(100vh-5.5rem)] overflow-y-auto custom-scrollbar">
                             <div className="space-y-2">
-                                <div className="text-[11px] uppercase tracking-wider text-gray-500">
-                                    Фильтры
+                                <div className="text-[11px] font-medium text-gray-400">
+                                    Связи и узлы
                                 </div>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
                                     <span>Одиночные заметки</span>
                                     <input
                                         type="checkbox"
@@ -285,35 +287,32 @@ export function GraphToolbar({
                                         onChange={(e) =>
                                             toggleSetting('showOrphans', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
-                                    <span>Ручные связи (GraphService)</span>
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
+                                    <span>Ручные связи</span>
                                     <input
                                         type="checkbox"
                                         checked={settings.showManualLinks}
                                         onChange={(e) =>
                                             toggleSetting('showManualLinks', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
-                                    <span>Авто-связи [[wiki-links]]</span>
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
+                                    <span>Авто-связи [[wiki]]</span>
                                     <input
                                         type="checkbox"
                                         checked={settings.showWikiLinks}
                                         onChange={(e) =>
                                             toggleSetting('showWikiLinks', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                            </div>
-
-                            <div className="border-t border-[#2a2a30] pt-3 space-y-2">
-                                <div className="text-[11px] uppercase tracking-wider text-gray-500">
-                                    Структура и отображение
-                                </div>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
                                     <span>Узлы-папки</span>
                                     <input
                                         type="checkbox"
@@ -321,19 +320,67 @@ export function GraphToolbar({
                                         onChange={(e) =>
                                             toggleSetting('showFolderNodes', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
-                                    <span>Облака-кластеры папок</span>
+                            </div>
+
+                            <div className="border-t border-[#2a2a32] pt-3 space-y-2">
+                                <div className="text-[11px] font-medium text-gray-400">
+                                    Вид воркспейса и подписей
+                                </div>
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
+                                    <span>Соты проектов</span>
+                                    <input
+                                        type="checkbox"
+                                        checked={settings.showSpaces}
+                                        onChange={(e) =>
+                                            toggleSetting('showSpaces', e.target.checked)
+                                        }
+                                        className="accent-purple-500"
+                                    />
+                                </label>
+                                {settings.showSpaces && (
+                                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                                        <span className="text-gray-400">Форма ячеек</span>
+                                        <div className="grid grid-cols-2 bg-[#121216] border border-[#2c2c34] rounded-md p-0.5 w-36">
+                                            <button
+                                                type="button"
+                                                onClick={() => setSpaceShape('hex')}
+                                                className={`py-1 rounded text-[11px] transition-colors ${
+                                                    settings.spaceShape === 'hex'
+                                                        ? 'bg-purple-500/25 text-purple-200 font-medium'
+                                                        : 'text-gray-400 hover:text-gray-200'
+                                                }`}
+                                            >
+                                                Соты
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSpaceShape('rect')}
+                                                className={`py-1 rounded text-[11px] transition-colors ${
+                                                    settings.spaceShape === 'rect'
+                                                        ? 'bg-blue-500/25 text-blue-200 font-medium'
+                                                        : 'text-gray-400 hover:text-gray-200'
+                                                }`}
+                                            >
+                                                Квадраты
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
+                                    <span>Облака папок</span>
                                     <input
                                         type="checkbox"
                                         checked={settings.showFolderClusters}
                                         onChange={(e) =>
                                             toggleSetting('showFolderClusters', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
                                     <span>Цвета по папкам</span>
                                     <input
                                         type="checkbox"
@@ -341,19 +388,21 @@ export function GraphToolbar({
                                         onChange={(e) =>
                                             toggleSetting('colorByFolder', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
-                                    <span>Стрелки направления</span>
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
+                                    <span>Стрелки связей</span>
                                     <input
                                         type="checkbox"
                                         checked={settings.showArrows}
                                         onChange={(e) =>
                                             toggleSetting('showArrows', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
                                     <span>Подписи узлов</span>
                                     <input
                                         type="checkbox"
@@ -361,9 +410,10 @@ export function GraphToolbar({
                                         onChange={(e) =>
                                             toggleSetting('showLabels', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
-                                <label className="flex items-center justify-between text-gray-300 cursor-pointer">
+                                <label className="flex items-center justify-between text-gray-200 cursor-pointer py-0.5">
                                     <span>Подписи связей</span>
                                     <input
                                         type="checkbox"
@@ -371,18 +421,19 @@ export function GraphToolbar({
                                         onChange={(e) =>
                                             toggleSetting('showEdgeLabels', e.target.checked)
                                         }
+                                        className="accent-blue-500"
                                     />
                                 </label>
                             </div>
 
-                            <div className="border-t border-[#2a2a30] pt-3 space-y-2.5">
-                                <div className="text-[11px] uppercase tracking-wider text-gray-500">
-                                    Физика
+                            <div className="border-t border-[#2a2a32] pt-3 space-y-2.5">
+                                <div className="text-[11px] font-medium text-gray-400">
+                                    Поведение графа
                                 </div>
                                 <div className="space-y-1">
-                                    <div className="flex justify-between text-gray-400">
+                                    <div className="flex justify-between text-gray-300">
                                         <span>Отталкивание</span>
-                                        <span>{settings.repulsion}</span>
+                                        <span className="text-gray-500">{settings.repulsion}</span>
                                     </div>
                                     <input
                                         type="range"
@@ -401,9 +452,9 @@ export function GraphToolbar({
                                 </div>
 
                                 <div className="space-y-1">
-                                    <div className="flex justify-between text-gray-400">
+                                    <div className="flex justify-between text-gray-300">
                                         <span>Длина связей</span>
-                                        <span>{settings.linkDistance}</span>
+                                        <span className="text-gray-500">{settings.linkDistance}</span>
                                     </div>
                                     <input
                                         type="range"
@@ -422,9 +473,11 @@ export function GraphToolbar({
                                 </div>
 
                                 <div className="space-y-1">
-                                    <div className="flex justify-between text-gray-400">
+                                    <div className="flex justify-between text-gray-300">
                                         <span>Притяжение к центру</span>
-                                        <span>{Math.round(settings.centerForce * 1000)}</span>
+                                        <span className="text-gray-500">
+                                            {Math.round(settings.centerForce * 1000)}
+                                        </span>
                                     </div>
                                     <input
                                         type="range"
@@ -443,7 +496,7 @@ export function GraphToolbar({
                                 </div>
                             </div>
 
-                            <div className="border-t border-[#2a2a30] pt-2.5 flex justify-end">
+                            <div className="border-t border-[#2a2a32] pt-2.5 flex justify-end">
                                 <button
                                     type="button"
                                     onClick={() =>
