@@ -1,4 +1,39 @@
 services:
+  postgres-graph:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_GRAPH_DB:-graph_db}
+      POSTGRES_USER: ${POSTGRES_GRAPH_USER:-graph}
+      POSTGRES_PASSWORD: ${POSTGRES_GRAPH_PASSWORD:-graph}
+    volumes:
+      - graph_data:/var/lib/postgresql
+    ports:
+      - "5458:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_GRAPH_USER:-graph} -d ${POSTGRES_GRAPH_DB:-graph_db}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  graph-service:
+    build: ./GraphService
+    environment:
+      POSTGRES_GRAPH_HOST: postgres-graph
+      POSTGRES_GRAPH_DB: ${POSTGRES_GRAPH_DB:-graph_db}
+      POSTGRES_GRAPH_USER: ${POSTGRES_GRAPH_USER:-graph}
+      POSTGRES_GRAPH_PASSWORD: ${POSTGRES_GRAPH_PASSWORD:-graph}
+      REGISTRY_SERVICE_HOST: ${REGISTRY_SERVICE_HOST:-http://registry-service:8080}
+      COMMAND_SERVICE_HOST: ${COMMAND_SERVICE_HOST:-http://command-service:8080}
+    ports:
+      - "8090:8080"
+    depends_on:
+      postgres-graph:
+        condition: service_healthy
+      registry-service:
+        condition: service_started
+    restart: unless-stopped
+
   postgres-registry:
     image: postgres:18
     env_file: RegistryService/env/.env
@@ -213,3 +248,4 @@ volumes:
   content_data:
   seaweedfs-data:
   kc_data:
+  graph_data:
